@@ -1,4 +1,4 @@
-const MAX_PROGRAM_INSTRUCTIONS = 1024
+const MAX_PROGRAM_INSTRUCTIONS = 1024;
 
 export default class Assembler {
 
@@ -21,8 +21,9 @@ export default class Assembler {
                 const instruction = this.decodeInstruction(normalized, index + 1);
                 const lineProblems = this.validateInstruction(instruction);
 
-                if (lineProblems.length > 0) {
-                    problems.push(...lineProblems);
+                problems.push(...lineProblems);
+
+                if (lineProblems.some(problem => problem.type === "error")) {
                     return;
                 }
 
@@ -49,26 +50,38 @@ export default class Assembler {
 
         const problems = [];
         const { op, args = [], line } = instruction;
-
-        if (!this.isValidOpcode(op)) {
-            problems.push({
-                type: "error",
-                message: `Unknown opcode "${op}"`,
-                line
-            });
-            return problems;
-        }
-
+        const addError = message => {
+            problems.push({ type: "error", message, line });
+        };
+        const addCountError = (validCounts, message) => {
+            if (!validCounts.includes(args.length)) addError(message);
+        };
+        const addRegisterError = (index, label) => {
+            if (index < args.length && !this.isRegister(args[index])) {
+                addError(`${label} must be a valid register`);
+            }
+        };
         const addRangeProblem = (label, value, min, max) => {
             const parsed = this.parseImmediate(value);
             if (parsed < min || parsed > max) {
-                problems.push({
-                    type: "error",
-                    message: `${label} must be between ${min} and ${max}`,
-                    line
-                });
+                addError(`${label} must be between ${min} and ${max}`);
             }
         };
+        const addImmediateError = (index, label, min, max) => {
+            if (index >= args.length) return;
+
+            if (!this.isImmediateArg(args[index])) {
+                addError(`${label} must be an immediate value`);
+                return;
+            }
+
+            addRangeProblem(label, args[index], min, max);
+        };
+
+        if (!this.isValidOpcode(op)) {
+            addError(`Unknown opcode "${op}"`);
+            return problems;
+        }
 
         switch (op) {
             case "NOP":
@@ -87,110 +100,44 @@ export default class Assembler {
             case "NOR":
             case "AND":
             case "XOR":
-                if (args.length !== 3) {
-                    problems.push({
-                        type: "error",
-                        message: `${op} requires 3 operands`,
-                        line
-                    });
-                    break;
-                }
+                addCountError([3], `${op} requires 3 operands`);
 
-                [0, 1, 2].forEach(index => {
-                    if (!this.isRegister(args[index])) {
-                        problems.push({
-                            type: "error",
-                            message: `Operand ${index + 1} must be a valid register`,
-                            line
-                        });
-                    }
-                });
+                [0, 1, 2].forEach(index =>
+                    addRegisterError(index, `Operand ${index + 1}`)
+                );
                 break;
 
             case "RSH":
-                if (args.length !== 2) {
-                    problems.push({
-                        type: "error",
-                        message: `${op} requires 2 operands`,
-                        line
-                    });
-                    break;
-                }
+                addCountError([2], `${op} requires 2 operands`);
 
-                if (!this.isRegister(args[0]) || !this.isRegister(args[1])) {
-                    problems.push({
-                        type: "error",
-                        message: `RSH requires two register operands`,
-                        line
-                    });
-                }
+                [0, 1].forEach(index =>
+                    addRegisterError(index, `Operand ${index + 1}`)
+                );
                 break;
 
             case "LDI":
             case "ADI":
-                if (args.length !== 2) {
-                    problems.push({
-                        type: "error",
-                        message: `${op} requires 2 operands`,
-                        line
-                    });
-                    break;
-                }
+                addCountError([2], `${op} requires 2 operands`);
 
-                if (!this.isRegister(args[0]) || !this.isImmediateArg(args[1])) {
-                    problems.push({
-                        type: "error",
-                        message: `${op} requires a register and an immediate value`,
-                        line
-                    });
-                    break;
-                }
-
-                addRangeProblem(`${op} immediate value`, args[1], 0, 255);
+                addRegisterError(0, "Destination operand");
+                addImmediateError(1, `${op} immediate value`, 0, 255);
                 break;
 
             case "JMP":
             case "CAL":
-                if (args.length !== 1 || !this.isImmediateArg(args[0])) {
-                    problems.push({
-                        type: "error",
-                        message: `${op} requires one immediate address`,
-                        line
-                    });
-                    break;
-                }
+                addCountError([1], `${op} requires one immediate address`);
 
-                addRangeProblem(`${op} address`, args[0], 0, 1023);
+                addImmediateError(0, `${op} address`, 0, 1023);
                 break;
 
             case "BRH":
-                if (args.length !== 2) {
-                    problems.push({
-                        type: "error",
-                        message: `${op} requires a condition and an address`,
-                        line
-                    });
-                    break;
+                addCountError([2], `${op} requires a condition and an address`);
+
+                if (args.length > 0 && !this.isBranchCondition(args[0])) {
+                    addError("BRH condition must be one of: 0, Z, !0, !Z, C, !C");
                 }
 
-                if (!this.isBranchCondition(args[0])) {
-                    problems.push({
-                        type: "error",
-                        message: `BRH condition must be one of: 0, Z, !0, !Z, C, !C`,
-                        line
-                    });
-                }
-
-                if (!this.isImmediateArg(args[1])) {
-                    problems.push({
-                        type: "error",
-                        message: `BRH address must be an immediate value`,
-                        line
-                    });
-                    break;
-                }
-
-                addRangeProblem("BRH address", args[1], 0, 1023);
+                addImmediateError(1, "BRH address", 0, 1023);
                 break;
 
             case "RET":
@@ -205,43 +152,11 @@ export default class Assembler {
 
             case "LOD":
             case "STR":
-                if (args.length !== 2 && args.length !== 3) {
-                    problems.push({
-                        type: "error",
-                        message: `${op} requires 2 or 3 operands`,
-                        line
-                    });
-                    break;
-                }
+                addCountError([2, 3], `${op} requires 2 or 3 operands`);
 
-                if (!this.isRegister(args[0])) {
-                    problems.push({
-                        type: "error",
-                        message: `${op} pointer operand must be a register`,
-                        line
-                    });
-                }
-
-                if (!this.isRegister(args[1])) {
-                    problems.push({
-                        type: "error",
-                        message: `${op} data operand must be a register`,
-                        line
-                    });
-                }
-
-                if (args.length === 3 && !this.isImmediateArg(args[2])) {
-                    problems.push({
-                        type: "error",
-                        message: `${op} offset must be an immediate value`,
-                        line
-                    });
-                    break;
-                }
-
-                if (args.length === 3) {
-                    addRangeProblem(`${op} offset`, args[2], -8, 7);
-                }
+                addRegisterError(0, `${op} pointer operand`);
+                addRegisterError(1, `${op} data operand`);
+                addImmediateError(2, `${op} offset`, -8, 7);
                 break;
         }
 
@@ -258,8 +173,6 @@ export default class Assembler {
                 message: `Program exceeds the ${MAX_PROGRAM_INSTRUCTIONS}-instruction limit`,
                 line: program[MAX_PROGRAM_INSTRUCTIONS].line
             });
-
-            return problems;
         }
 
         for (const instruction of program) {
