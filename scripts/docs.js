@@ -52,9 +52,187 @@ export class DocumentationManager {
 
 }
 
+function renderDocumentation(page) {
+    let html = `
+        <div class="doc-page">
+
+            <div class="doc-header">
+                <h1>${page.title}</h1>
+                <p>${page.description || ""}</p>
+            </div>
+    `;
+
+    for (const card of page.cards || []) {
+        html += `
+            <div class="doc-card">
+
+                <div class="doc-card-header">
+                    <h2>${card.title}</h2>
+                    ${card.badge
+                ? `<span class="doc-badge">${card.badge}</span>`
+                : ""
+            }
+                </div>
+        `;
+
+        for (const section of card.sections || []) {
+            html += `
+                <div class="doc-section">
+
+                    ${section.title
+                    ? `<h3>${section.title}</h3>`
+                    : ""
+                }
+
+                    ${(section.blocks || [])
+                    .map(renderBlock)
+                    .join("")}
+
+                </div>
+            `;
+        }
+
+        html += `</div>`;
+    }
+
+    html += `</div>`;
+
+    return html;
+}
+
+function renderBlock(block) {
+
+    switch (block.type) {
+
+        case "paragraph":
+            return `<p>${renderInline(block.content)}</p>`;
+
+        case "list":
+            return `<ul>
+                    ${block.items.map(item => `
+                        <li>${renderInline(item)}</li>
+                    `).join("")}
+                </ul>`;
+
+        case "code":
+            return `<pre class="doc-code">${block.content}</pre>`;
+
+        default:
+            return "";
+    }
+}
+
+function renderInline(content = []) {
+    if (!Array.isArray(content)) {
+        content = [content];
+    }
+
+    return content.map(item => {
+        let text = item.text ?? "";
+
+        const styles = Array.isArray(item.style)
+            ? item.style
+            : item.style
+                ? [item.style]
+                : [];
+
+        if (styles.includes("strong")) {
+            text = `<strong>${text}</strong>`;
+        }
+
+        if (styles.includes("code")) {
+            text = `<span class="code">${text}</span>`;
+        }
+
+        if (styles.includes("link")) {
+            text = `
+                <a
+                    href="${item.href}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                >${text}</a>
+            `;
+        }
+
+        return text;
+    }).join("");
+}
+
+class ChangelogManager {
+
+    render() {
+        let html = `
+        <div class="doc-page">
+            <div class="doc-header">
+                <h1>Changelog</h1>
+                <p>Updates, improvements, and changes to the emulator.</p>
+            </div>
+            `;
+
+        for (const version of Changelog) {
+            html += this.renderVersion(version);
+        }
+
+        html += `</div>`;
+
+        return html;
+    }
+
+    renderVersion(version) {
+        let html = `
+        <div class="doc-card">
+            <div class="doc-card-header">
+                <h2>Version ${version.version}</h2>
+                ${(version.tags || []).map(tag => `
+                    <span class="doc-badge">${tag}</span>
+                `).join("")}
+            </div>
+
+            <div class="doc-section">
+                <h3>${version.date}</h3>
+                <ul>
+                    ${(version.entries || []).map(entry =>
+            this.renderEntry(entry)
+        ).join("")}
+                </ul>
+            </div>
+        </div>
+        `;
+
+        return html;
+    }
+
+    renderEntry(entry) {
+        // Support plain text or inline-formatted content
+        let content = entry.text;
+
+        if (typeof content === "string") {
+            content = [{ text: content }];
+        }
+
+        let html = `<li>${renderInline(content)}`;
+
+        // Render nested entries, if any
+        if (entry.children?.length) {
+            html += `
+            <ul>
+                ${entry.children.map(child =>
+                this.renderEntry(child)
+            ).join("")}
+            </ul>
+            `;
+        }
+
+        html += `</li>`;
+
+        return html;
+    }
+
+}
+
 export const Documentation = {
 
-    isa: { // Instruction Set modal structure
+    isa: {
 
         title: "Instruction Set",
 
@@ -179,7 +357,7 @@ export const Documentation = {
 
     },
 
-    io: { // Protocol modal structure
+    io: {
 
         title: "I/O Protocol",
 
@@ -258,117 +436,15 @@ export const Documentation = {
 
     },
 
-    help: { // Help menu structure - maybe rework this so it has its own data object attached
+    help: {
         title: "Help Guide",
 
         render() {
-            return `
-            <div class="doc-page">
-                <div class="doc-header">
-                    <h1>Help Guide</h1>
-                    <p>Quick guidance for using the emulator.</p>
-                </div>
-
-                <div class="doc-card">
-                    <div class="doc-card-header">
-                        <h2>How to Write and Run a Program</h2>
-                        <span class="doc-badge">Guide</span>
-                    </div>
-                    <div class="doc-section">
-                        <h3>How to Use the Editor</h3>
-                        <p>
-                            <strong>The editor</strong> is where you write your assembly programs. Using the 16 instructions specified by <strong>Instruction Set Architecture (ISA)</strong>, 
-                            you can write programs that the CPU can execute. Each instruction and its operands should all be on their own separate lines. 
-                        </p>
-                        <p>
-                            <strong>Comments</strong> can be added to your program by using the <span class="code">;</span> symbol. Everything after the <span class="code">;</span> symbol on that line will be ignored by the assembler.
-                        </p>
-                        <p>
-                            Once you have written your program, you can click the <strong>Run</strong> button to assemble and execute it, or click the <strong>Step</strong> button to execute it line by line.
-                        </p>
-                        <p>
-                            If there are any errors in your program, they will be displayed in the <strong>Problems Panel</strong> at the bottom of the screen.
-                        </p>
-                    </div>
-                </div>
-
-                <div class="doc-card">
-                    <div class="doc-card-header">
-                        <h2>What are the instructions?</h2>
-                        <span class="doc-badge">Guide</span>
-                    </div>
-                    <div class="doc-section">
-                        <h3>Instruction Syntax and Semantics</h3>
-                        <p>
-                            All of the instructions follow the same <strong>syntax</strong>. Each instruction has their own unique three-letter
-                            identifier, called a <strong>mnemonic</strong>. These should be the first thing on each line, followed by the <strong>operands</strong>, if any.
-                            An intruction can have up to three operands, which are separated by spaces. The operands can be <strong>registers</strong>, <strong>immediate values</strong>,
-                            or <strong>program addresses</strong>, depending on the function of the instruction.
-                        </p>
-                        <p>
-                            The instructions can fall into one of four categories: <strong>Arithmetic</strong>, <strong>Register Manipulation</strong>,
-                            <strong>Branching and Subroutines</strong>, and <strong>Memory Manipulation</strong>
-                        </p>
-                        <ul>
-                            <li><strong>Arithmetic instructions</strong> perform mathematical and logical operations upon the values in registers.</li>
-                            <li><strong>Register Manipulation instructions</strong> allow you to load values into registers or add immediate values to them.</li>
-                            <li><strong>Branching and Subroutine instructions</strong> allow you to jump to different parts of your program, or call subroutines.</li>
-                            <li><strong>Memory Manipulation instructions</strong> allow you to read from and write to the data memory.</li>
-                        </ul>
-                    </div>
-                </div>
-
-                <div class="doc-card">
-                    <div class="doc-card-header">
-                        <h2>Using the CPU</h2>
-                        <span class="doc-badge">Guide</span>
-                    </div>
-                    <div class="doc-section">
-                        <h3>Math and Registers</h3>
-                        <p>
-                            The CPU has 16 registers, which are used to store values for use in your program. 
-                            You can view the contents of the registers in the <strong>Registers Panel</strong>.
-                        </p>
-                        <p>
-                            To perform mathematical operations, you can use the arithmetic instructions to manipulate the values in the registers. 
-                            To reference a register for use in an instruction, you type the letter r followed by the register number (0-15).
-                            For example, to reference register 3, you would type <span class="code">r3</span>.
-                        </p>
-                        <p>
-                            Register 0 is what is called a <strong>zero register</strong>, which means it always contains the value 0. 
-                            You can read from it like a normal register, but you cannot write to it. Any attempt to write to r0 will be ignored.
-                            r0 will always contain and read as zero, which can be useful for certain operations, such as clearing a register or comparing values.
-                        </p>
-                    </div>
-                    <div class="doc-section">
-                        <h3>Branching and Subroutines</h3>
-                        <p>
-                            To allow the creation and execution of complex programs, the CPU has to be able to <strong>compare values and conditions</strong>, and <strong>create 
-                            loops and reusable functions</strong>. The Arithmetic-Logic Unit (ALU) can already perform mathematical and logical operations on values, so the CPU just
-                            has to be able to decide what to do depending on the result.
-                        </p>
-                        <p>
-                            The <strong>JMP</strong> and <strong>BRH</strong> instructions allow you to do just that. The JMP instruction takes in one number from 0-1023 and sets
-                            the address of the <strong>program counter</strong> to that value, effectively "jumping" over to that instruction. The BRH instruction functions similarly,
-                            although it will only jump if a certain condition is met - this is called conditional branching. The conditions are based off properties of the last calculation
-                            the ALU has made. These properties are called <strong>flags</strong>. There are two flags: <strong>Zero</strong>, and <strong>Carry</strong>. The Zero flag is true if
-                            the result of the last calculation was equal to 0, while the Carry flag is true if the last calculation resulted in an overflow. These conditions can also be inverted,
-                            bring the total number of conditions up to four: Zero, Not Zero, Carry, and Not Carry.
-                        </p>
-                        <p>
-                            JMP and BRH take care of creating loops and comparing conditions, and <strong>CAL</strong> and <strong>RET</strong> take care of creating reusable functions, called
-                            <strong>subroutines</strong>. The CAL instruction functions similarly to the JMP function, except it will <strong>push</strong> the instruction immediately after it to the <strong>Call Stack</strong>.
-                            The RET instruction can then be used to <strong>pop</strong> that saved address and jump back to it. This means that if you have a block of instructions with a RET instruction at the end,
-                            you can use CAL to jump to that block as many times as you want. You can even have a subroutine call another subroutine inside of it.
-                        </p>
-                    </div>
-                </div>
-            </div>
-        `;
+            return renderDocumentation(Help);
         }
     },
 
-    presets: { // Preset Browser modal structure
+    presets: {
         title: "Presets",
 
         render() {
@@ -411,542 +487,20 @@ export const Documentation = {
 
     },
 
-    about: { // About menu structure - maybe rework this so it has its own data object attached
+    about: {
         title: "About",
 
         render() {
-            return `
-            <div class="doc-page">
-                <div class="doc-header">
-                    <h1>About</h1>
-                    <p>A web-based CPU emulator for learning assembly, CPU architecture, and low-level programming.</p>
-                </div>
-
-                <div class="doc-card">
-                    <div class="doc-card-header">
-                        <h2>Project overview</h2>
-                        <span class="doc-badge">Info</span>
-                    </div>
-                    <div class="doc-section">
-                        <h3>What is this?</h3>
-                        <p>This is a web-based emulator for a digital CPU, designed to go along with
-                        <a href="https://github.com/mattbatwings" target="_blank" rel="noopener noreferrer">MattBatWings'</a>
-                        <a href="https://github.com/mattbatwings/BatPU-2" target="_blank" rel="noopener noreferrer">Redstone CPU</a>.
-                        I made this as a kind of companion project while I was building his in-game CPU
-                        design, as a way to better understand how and why everything works in a more technical way
-                        than just building the circuits.</p>
-                    </div>
-                    <div class="doc-section">
-                        <h3>Features</h3>
-                        <ul>
-                            <li>Complete emulator matching the capabilities of the original CPU</li>
-                            <li>Visual displays for program output</li>
-                            <li>Input controller for user interaction</li>
-                            <li>Display of the ALU flag states</li>
-                            <li>Panels to view the contents of the Registers and Memory</li>
-                            <li>Text editor for writing and assembling programs based on the ISA</li>
-                            <li>Error detection and reporting</li>
-                            <li>Full ISA and Protocol documentation</li>
-                        </ul>
-                    </div>
-                </div>
-
-                <div class="doc-card">
-                    <div class="doc-card-header">
-                        <h2>Credits</h2>
-                        <span class="doc-badge">Info</span>
-                    </div>
-                    <div class="doc-section">
-                        <h3>Special Thanks to:</h3>
-                        <ul>
-                            <li>
-                                <strong><a href="https://github.com/mattbatwings" target="_blank" rel="noopener noreferrer">MattBatWings</a></strong> for
-                                the original CPU design, Instruction Set, Protocol, and for being an amazing teacher and
-                                great source of inspiration for this project.
-                            </li>
-                            <li>
-                                <strong><a href="https://github.com/AdoHTQ" target="_blank" rel="noopener noreferrer">AdoHTQ</a></strong> for the 
-                                original emulator layout.
-                            </li>
-                        </ul>
-                    </div>
-                </div>
-
-				<div class="doc-card">
-                    <div class="doc-card-header">
-                        <h2>Contributors</h2>
-                        <span class="doc-badge">Info</span>
-                    </div>
-                    <div class="doc-section">
-                        <h3>Special Thanks to:</h3>
-                        <ul>
-                            <li>
-                                <strong><a href="https://github.com/ArmadilloMike" target="_blank" rel="noopener noreferrer">ArmadilloMike</a></strong> for some
-                                bugfixing/styling help and feedback.
-                            </li>
-                        </ul>
-                    </div>
-                </div>
-            </div>
-        `;
+            return renderDocumentation(About);
         }
     },
 
-    changelog: { // Changelog structure - maybe rework this so it has its own data object attached
+    changelog: {
         title: "Changelog",
 
         render() {
-            return `
-            <div class="doc-page">
-                <div class="doc-header">
-                    <h1>Changelog</h1>
-                    <p>Recent updates and improvements to the emulator.</p>
-                </div>
-
-                <div class="doc-card">
-                    <div class="doc-card-header">
-                        <h2>Version 1.0.0</h2>
-                        <span class="doc-badge">INITIAL RELEASE</span>
-                    </div>
-                    <div class="doc-section">
-                        <h3>July 7, 2026</h3>
-                        <ul>
-                            <li>First public release of the emulator.</li>
-                            <li>ISA and Protocol implemented.</li>
-                            <li>Basic UI and controls functional.</li>
-                            <li>Documentation and Error Detection framework started.</li>
-                        </ul>
-                    </div>
-                </div>
-
-                <div class="doc-card">
-                    <div class="doc-card-header">
-                        <h2>Version 1.1.0</h2>
-                        <span class="doc-badge">BUGFIXING</span>
-                        <span class="doc-badge">UI & STYLING</span>
-                        <span class="doc-badge">QUALITY OF LIFE</span>
-                    </div>
-                    <div class="doc-section">
-                        <h3>July 8, 2026</h3>
-                        <ul>
-                            <li>Modal styling updated to improve consistency.</li>
-                            <li>Other general styling improvements.</li>
-                            <li>Improved execution rate slider</li>
-                            <li>Fixed issue with memory display not updating correctly after device writes.</li>
-                            <li>Fixed bug with the controller not updating its state correctly when buttons are pressed.</li>
-                            <li>ISA and Protocol documentation finished.</li>
-                            <li>Added help and about pages.</li>
-                            <li>Added changelog.</li>
-                            <li>Will anyone actually read this?</li>
-                        </ul>
-                    </div>
-                </div>
-
-                <div class="doc-card">
-                    <div class="doc-card-header">
-                        <h2>Version 1.2.0</h2>
-                        <span class="doc-badge">NEW FEATURES</span>
-                        <span class="doc-badge">UI & STYLING</span>
-                        <span class="doc-badge">BUGFIXING</span>
-                    </div>
-                    <div class="doc-section">
-                        <h3>July 9, 2026</h3>
-                        <ul>
-                            <li>Implemented error detection and handling.</li>
-                            <li>Added line numbering to the side of the editor.</li>
-                            <ul>
-                                <li>First column displays line numbers.</li>
-                                <li>Second column displays instruction numbers (Ignores comments and empty lines).</li>
-                            </ul>
-                            <li>Added a stack display panel to show the size and top of the stack.</li>
-                            <li>Made Program Counter render with <span class="code">cpu.pc - 1</span>. Temporary fix. Program Counter will be changed to start at 0 in future updates.</li>
-                            <li>Added PC display placeholder for when the program counter is not running.</li>
-                            <li>Added a link to the project repository.</li>
-                            <li>Finished about page with project overview and features.</li>
-                            <li>Began work on the about page</li>
-                            <li>Small styling improvements.</li>
-                            <li>There are probably a ton of bugs so if you find any please let me know!</li>
-                        </ul>
-                    </div>
-                </div>
-
-                <div class="doc-card">
-                    <div class="doc-card-header">
-                        <h2>Version 1.2.1</h2>
-                        <span class="doc-badge">UI & STYLING</span>
-                        <span class="doc-badge">QUALITY OF LIFE</span>
-                    </div>
-                    <div class="doc-section">
-                        <h3>July 10, 2026</h3>
-                        <ul>
-                            <li>Fixed bug with speed slider being off-center</li>
-                            <li>Made UI panels/IO Windows wider</li>
-                            <li>Improved sizing of text field gutter</li>
-                            <li>Disabled spellcheck underlining in editor</li>
-                            <ul>
-                                <li>Built in error underlining will be added soon, probably</li>
-                            </ul>
-                            <li>Improved the look of stack display</li>
-                            <li>Made resetting the CPU also reset the stack</li>
-                            <li>Added credits in About page</li>
-                        </ul>
-                    </div>
-                </div>
-
-                <div class="doc-card">
-                    <div class="doc-card-header">
-                        <h2>Version 1.3.0</h2>
-                        <span class="doc-badge">NEW FEATURES</span>
-                        <span class="doc-badge">QUALITY OF LIFE</span>
-                    </div>
-                    <div class="doc-section">
-                        <h3>July 13, 2026</h3>
-                        <ul>
-                            <li>Created menu for loading presets</li>
-                            <ul>
-                                <li>Presets are just pre-written programs that are ready for use</li>
-                                <li>Credit is given to the creators of the programs</li>
-                                <li>
-                                    More presets will be added as the emulator gets closer to being complete; currently it is only powerful 
-                                    enough to run the dvd logo program, one of the simplest programs in Matt's showcase, and it doesn't really work that well. 
-                                </li>
-                            </ul>
-                            <li>Added a folder in the repository for storing images for use in the preset menu</li>
-                            <li>Added custom alert box library</li>
-                            <li>Added a new type of button for use in the documentation menus</li>
-                            <li>Fixed bug with the pixel display clearing both the buffer and front on clear</li>
-                        </ul>
-                    </div>
-                </div>
-
-                <div class="doc-card">
-                    <div class="doc-card-header">
-                        <h2>Version 1.3.1</h2>
-                        <span class="doc-badge">BUGFIXING</span>
-                    </div>
-                    <div class="doc-section">
-                        <h3>July 16, 2026</h3>
-                        <ul>
-                            <li>Implemented the character set for the Character Display</li>
-                            <li>Made writing to the character display actually work</li>
-                            <li>Added a new preset using the character display</li>
-                            <li>Added a new section to the help page</li>
-                        </ul>
-                    </div>
-                </div>
-
-                <div class="doc-card">
-                    <div class="doc-card-header">
-                        <h2>Version 1.4.0</h2>
-                        <span class="doc-badge">BUGFIXING</span>
-                        <span class="doc-badge">QUALITY OF LIFE</span>
-                    </div>
-                    <div class="doc-section">
-                        <h3>July 16, 2026</h3>
-                        <ul>
-                            <li>Improved the way fast execution rates are handled, drastically increasing speed</li>
-                            <li>Made UI only update registers, memory cells, flags, etc. that were updated in that tick</li>
-                            <li>Made comments work with <span class="code">;</span>, <span class="code">//</span>, and <span class="code">#</span></li>
-                            <li>Updated project README</li>
-                        </ul>
-                    </div>
-                </div>
-
-                <div class="doc-card">
-                    <div class="doc-card-header">
-                        <h2>Version 1.4.1</h2>
-                        <span class="doc-badge">BUGFIXING</span>
-                    </div>
-                    <div class="doc-section">
-                        <h3>July 16, 2026</h3>
-                        <ul>
-                            <li>Added handlers for stack over/underflow</li>
-                            <li>Fixed the missalignment between the ISA and Assembler for the LOD and STR instructions.</li>
-                        </ul>
-                    </div>
-                </div>
-
-                <div class="doc-card">
-                    <div class="doc-card-header">
-                        <h2>Version 1.5.0</h2>
-                        <span class="doc-badge">NEW FEATURES</span>
-                        <span class="doc-badge">QUALITY OF LIFE</span>
-                    </div>
-                    <div class="doc-section">
-                        <h3>July 30, 2026</h3>
-                        <ul>
-                            <li>Increased the speed at which programs can run</li>
-                            <li>Added the options to save and load programs to and from localStorage</li>
-                            <li>Added the options to import/export programs as assembly (.as) files</li>
-                            <li>Added the options to import/export programs as machine code (.mc) files</li>
-                        </ul>
-                    </div>
-                </div>
-
-                <div class="doc-card">
-                    <div class="doc-card-header">
-                        <h2>Version 1.6.0</h2>
-                        <span class="doc-badge">UI & STYLING</span>
-                    </div>
-                    <div class="doc-section">
-                        <h3>August 9, 2026</h3>
-                        <ul>
-                            <li>Completely refactored the styling system</li>
-                            <ul>
-                                <li>Switched all hardcoded colors to CSS variables</li>
-                                <li>Cleaned up the basic styling, I think it looks a lot cleaner now :)</li>
-                                <li>
-                                    Implemented Site Themes! You can now switch between the default and light
-                                    modes, along with a special "machine" theme, which is based off of the original
-                                    <a href="https://github.com/AdoHTQ/Batpu2-VM" target="_blank" rel="noopener noreferrer">virtual machine's color scheme</a>.
-                                    More themes will come soon!
-                                </li>
-                            </ul>
-                            <li>
-                                Added a new settings menu for switching between the different site themes. More
-                                functionality may be added later.
-                            </li>
-                            <li>Updated README to better reflect recent changes and improvements</li>
-                        </ul>
-                    </div>
-				</div>
-
-				<div class="doc-card">
-                    <div class="doc-card-header">
-                        <h2>Version 1.6.1</h2>
-                        <span class="doc-badge">BUGFIXING</span>
-                    </div>
-                    <div class="doc-section">
-                        <h3>August 9, 2026</h3>
-                        <ul>
-                            <li>Fixed screen pixels</li>
-							<ul>
-								<li>Pixels were being generated from top to bottom instead of bottom to top</li>
-							</ul>
-							<li>Fixed controller button mapping</li>
-							<ul>
-								<li>Buttons were mapped in the wrong order. Order should have been &lt; v &gt; ^ b a 1 2 instead of &lt; ^ V &gt; a b 1 2</li>
-							</ul>
-                        </ul>
-                    </div>
-                </div>
-
-				<div class="doc-card">
-                    <div class="doc-card-header">
-                        <h2>Version 1.6.2</h2>
-                        <span class="doc-badge">UI & STYLING</span>
-                    </div>
-                    <div class="doc-section">
-                        <h3>August 17, 2026</h3>
-                        <ul>
-                            <li>New "Nord" theme based off <a href="https://www.nordtheme.com" target="_blank" rel="noopener noreferrer">https://www.nordtheme.com</a></li>
-                        </ul>
-                    </div>
-                </div>
-
-				<div class="doc-card">
-                    <div class="doc-card-header">
-                        <h2>Version 1.7.0</h2>
-                        <span class="doc-badge">QUALITY OF LIFE</span>
-                    </div>
-                    <div class="doc-section">
-                        <h3>August 17, 2026</h3>
-                        <ul>
-                            <li>Completely refactored the single large <span class="code">script.js</span> file into multiple smaller, more managable files</li>
-							<ul>
-                                <li><span class="code">main.js</span> contains and initializes the Machine class</li>
-                                <li><span class="code">ui.js</span> handles UI updates</li>
-                                <li><span class="code">cpu.js</span> contains the main CPU logic</li>
-                                <li><span class="code">assembler.js</span> contains the built in assembler</li>
-                                <li><span class="code">memory.js</span> handles updates to the data memory</li>
-                                <li><span class="code">devices.js</span> contains the I/O devices and their logic</li>
-                                <li><span class="code">saveManager.js</span> handles saving and loading programs</li>
-                                <li><span class="code">utils.js</span> contains misc. helper functions</li>
-                                <li><span class="code">docs.js</span> contains the documentation</li>
-                            </ul>
-							<li>Now that this large peice of housekeeping is done, i want to focus on making updates that are more focused on making new or improving existing features</li>
-                        </ul>
-                    </div>
-                </div>
-
-				<div class="doc-card">
-                    <div class="doc-card-header">
-                        <h2>Version 1.8.0</h2>
-                        <span class="doc-badge">QUALITY OF LIFE</span>
-						<span class="doc-badge">UI & STYLING</span>
-                    </div>
-                    <div class="doc-section">
-                        <h3>August 30, 2026</h3>
-                        <ul>
-                            <li>Added basic mobile support. Still some bugs to work out but we'll get to those later</li>
-                        </ul>
-                    </div>
-                </div>
-
-                <div class="doc-card">
-                    <div class="doc-card-header">
-                        <h2>Version 1.9.0</h2>
-                        <span class="doc-badge">QUALITY OF LIFE</span>
-                        <span class="doc-badge">NEW FEATURES</span>
-                    </div>
-                    <div class="doc-section">
-                        <h3>September 11, 2026</h3>
-                        <ul>
-                            <li>Added new settings:</li>
-                            <ul>
-                                <li>Reset Confirmation on CPU reset and Page Refresh</li>
-                                <li>Editor Save Interval (Can be set to off or 5, 15, 30 seconds, 1 or 5 minutes)</li>
-                                <li>Default site panel (Mobile only)</li>
-                                <li>Keybind Remapping (Run, Step, Controller Buttons, etc.)</li>
-                            </ul> 
-                            <li>New site themes:</li>
-                            <ul>
-                                <li>High Contrast (Dark)</li>
-                                <li>High Contrast (Light)</li>
-                            </ul>
-                            <li>Cleaned up modal styling</li>
-                        </ul>
-                    </div>
-                </div>
-
-                <div class="doc-card">
-                    <div class="doc-card-header">
-                        <h2>Version 1.9.1</h2>
-                        <span class="doc-badge">QUALITY OF LIFE</span>
-                        <span class="doc-badge">ACCESSIBILITY</span>
-                    </div>
-                    <div class="doc-section">
-                        <h3>September 20, 2026</h3>
-                        <ul>
-                            <li>Improved accessibility features</li>
-                            <li>Created <span class="code">site.webmanifest</span> file for better support as a Progressive Web App (PWA)</li>
-                            <li>Added syntax highlighting to the editor (can be disabled in settings)</li>
-                            <li>Most panels that display data in binary can now also display data in hexidecimal</li>
-                            <li><span class="code">styles.css</span> file has been split into <span class="code">styles.css</span> and <span class="code">themes.css</span> for better organization</li>
-                            <li>Probably some other changes</li>
-                        </ul>
-                    </div>
-                </div>
-
-                <div class="doc-card">
-                    <div class="doc-card-header">
-                        <h2>Version 1.9.2</h2>
-                        <span class="doc-badge">QUALITY OF LIFE</span>
-                    </div>
-                    <div class="doc-section">
-                        <h3>September 26, 2026</h3>
-                        <ul>
-                            <li>Moved the <span class="code">settingsManager</span> object to a separate file for better organization</li>
-                            <li>
-                                Added options to hide the line numbers beside the editor, replace the controller button text with the names of the keys they are mapped to,
-                                and highlight the instruction currently being executed in the editor
-                            </li>
-                        </ul>
-                    </div>
-                </div>
-
-                <div class="doc-card">
-                    <div class="doc-card-header">
-                        <h2>Version 1.10.0</h2>
-                        <span class="doc-badge">NEW FEATURES</span>
-                        <span class="doc-badge">QUALITY OF LIFE</span>
-                    </div>
-                    <div class="doc-section">
-                        <h3>October 16, 2026</h3>
-                        <ul>
-                            <li>Added Fibonacci sequence preset.</li>
-                            <li>Added an interactive diagram of the CPU's layout!</li>
-                            <ul>
-                                <li>Major work in progress, but basic functionality is there.</li>
-                                <li>Users can choose to render the diagram through a basic canvas or as an SVG.</li>
-                                <li>Clicking on a component in the diagram will display information about it.</li>
-                                <li>There are also some separate buttons that function the in same way as clicking on a component (for accessibility).</li>
-                                <li>Diagram layout is based on the diagram used by MattBatWings in his <a href="https://www.youtube.com/watch?v=osFa7nwHHz4&list=PL5LiOvrbVo8nPTtdXAdSmDWzu85zzdgRT" target="_blank" rel="noopener noreferrer">Tutorial Series</a>.</li>
-                            </ul>
-                            <li>You can now click on the value display of the Execution Rate slider to type in a specific value.</li>
-                            <li>Other small changes :)</li>
-                            <li>As always, feel free to <a href="https://github.com/Cheze-Burgur/BatPU-Emulator---Web-Port/discussions" target="_blank" rel="noopener noreferrer">leave suggestions for improvements</a>, or <a href="https://github.com/Cheze-Burgur/BatPU-Emulator---Web-Port/pulls" target="_blank" rel="noopener noreferrer">open a pull request</a> if you find a bug, or if you want to contribute to the project!</li>
-                        </ul>
-                    </div>
-                </div>
-
-                <div class="doc-card">
-                    <div class="doc-card-header">
-                        <h2>Version 1.10.1</h2>
-                        <span class="doc-badge">UI & Styling</span>
-                    </div>
-                    <div class="doc-section">
-                        <h3>October 17, 2026</h3>
-                        <ul>
-                            <li>I know I said I would work on the diagram, but there were some styling issues that were annoying me, so I fixed those first.</li>
-                            <ul>
-                                <li>Removed redundant theme variables</li>
-                                <li>Went back and redid color selection for the machine and nord themes to improve text contrast</li>
-                                <li>Replaced repeated calls of accent colors with more semantic variables so accent colors could actually be their respective colors</li>
-                                <li>Improved the styling of tables</li>
-                                <li>Properly centered the I/O devices</li>
-                                <li>Made the I/O devices larger</li>
-                                <li>Fixed a lot of issues with the mobile problems panel</li>
-                                <li>Added slide-in animations for the mobile navigation and problems panel</li>
-                                <li>Disabled text selection on all buttons and diagram components</li>
-                                <li>Added new <a href="https://ethanschoonover.com/solarized/" target="_blank" rel="noopener norefferer">Solarized</a> color themes</li>
-                            </ul>
-                        </ul>
-                    </div>
-                </div>
-
-                <div class="doc-card">
-                    <div class="doc-card-header">
-                        <h2>Version 1.11.0</h2>
-                        <span class="doc-badge">NEW FEATURES</span>
-                        <span class="doc-badge">QUALITY OF LIFE</span>
-                    </div>
-                    <div class="doc-section">
-                        <h3>November 27, 2026</h3>
-                        <ul>
-                            <li>After a long break, I've finally finished the diagram!</li>
-                            <ul>
-                                <li>The diagram is fully functional, displaying a map of the CPU layout</li>
-                                <li>Clicking a component in the diagram will display information about it</li>
-                            </ul>
-                            <li><span class="code">README.md</span> has been updated to reflect latest updates</li>
-                            <li>Added breakpoints to the editor</li>
-                            <ul>
-                                <li>Clicking the buttons to the side of the line numbers will toggle a breakpoint on that line</li>
-                                <li>Breakpoints will be highlighted in red</li>
-                                <li>When the CPU is running, it will pause when it reaches a breakpoint</li>
-                            </ul>
-                            <li>You can now step backwards through the program execution</li>
-                            <li>You can now directly edit the values of registers and memory cells via the new inputs that appear on click</li>
-                            <ul>
-                                <li>You can enter decimal values, or you can enter binary/hex values by using the <span class="code">0b</span> or <span class="code">0x</span> prefixes</li>
-                            </ul>
-                            <li>Updated changelog to better use semantic versioning instead of what I was doing before</li>
-                        </ul>
-                    </div>
-                </div>
-
-                <div class="doc-card">
-                    <div class="doc-card-header">
-                        <h2>Version 1.12.0</h2>
-                        <span class="doc-badge">QUALITY OF LIFE</span>
-                        <span class="doc-badge">UI & STYLING</span>
-                    </div>
-                    <div class="doc-section">
-                        <h3>November 28, 2026</h3>
-                        <ul>
-                            <li>Added deterministic randomness to the RNG</li>
-                            <ul>
-                                <li>You can enable or disable the set seed in the settings</li>
-                                <li>You can also set the value of the seed in the settings</li>
-                            </ul>
-                            <li>Updated styling for most input fields</li>
-                            <li>Made invalid input reporting consistent across fields</li>
-                        </ul>
-                    </div>
-                </div>
-            </div>
-        `;
+            const changelog = new ChangelogManager();
+            return changelog.render();
         }
     }
 
@@ -1447,6 +1001,222 @@ const Devices = {
 
 };
 
+const Help = {
+
+    title: "Help Guide",
+    description: "Quick guidance for using the emulator.",
+
+    cards: [
+        {
+            title: "How to Write and Run a Program",
+            badge: "Guide",
+
+            sections: [
+                {
+                    title: "How to Use the Editor",
+
+                    blocks: [
+                        {
+                            type: "paragraph",
+                            content: [
+                                { text: "The editor", style: "strong" },
+                                { text: " is where you write your assembly programs. Using the 16 instructions specified by " },
+                                { text: "Instruction Set Architecture (ISA)", style: "strong" },
+                                { text: ", you can write programs that the CPU can execute. Each instruction and its operands should all be on their own separate lines." }
+                            ]
+                        },
+
+                        {
+                            type: "paragraph",
+                            content: [
+                                { text: "Comments", style: "strong" },
+                                { text: " can be added to your program by using these symbols: " },
+                                { text: "; // #", style: "code" },
+                                { text: ". Everything after those symbols on that line will be ignored by the assembler." }
+                            ]
+                        },
+
+                        {
+                            type: "paragraph",
+                            content: [
+                                { text: "Once you have written your program, you can click the " },
+                                { text: "Run", style: "strong" },
+                                { text: " button to assemble and execute it, or click the " },
+                                { text: "Step", style: "strong" },
+                                { text: " button to execute it line by line." }
+                            ]
+                        },
+
+                        {
+                            type: "paragraph",
+                            content: [
+                                { text: "If there are any errors in your program, they will be displayed in the " },
+                                { text: "Problems Panel", style: "strong" },
+                                { text: " at the bottom of the screen." }
+                            ]
+                        }
+
+                    ]
+                }
+            ]
+        },
+
+        {
+            title: "What are the instructions?",
+            badge: "Guide",
+
+            sections: [
+                {
+                    title: "Instruction Syntax and Semantics",
+
+                    blocks: [
+                        {
+                            type: "paragraph",
+                            content: [
+                                { text: "All of the instructions follow the same " },
+                                { text: "syntax", style: "strong" },
+                                { text: ". Each instruction has their own unique three-letter identifier, called a " },
+                                { text: "mnemonic", style: "strong" },
+                                { text: ". These should be the first thing on each line, followed by the " },
+                                { text: "operands", style: "strong" },
+                                { text: ", if any. An instruction can have up to three operands, which are separated by spaces. The operands can be " },
+                                { text: "registers", style: "strong" },
+                                { text: ", " },
+                                { text: "immediate values", style: "strong" },
+                                { text: ", or " },
+                                { text: "program addresses", style: "strong" },
+                                { text: ", depending on the function of the instruction." }
+                            ]
+                        },
+
+                        {
+                            type: "paragraph",
+                            content: [
+                                { text: "The instructions can fall into one of four categories: " },
+                                { text: "Arithmetic", style: "strong" },
+                                { text: ", " },
+                                { text: "Register Manipulation", style: "strong" },
+                                { text: ", " },
+                                { text: "Branching and Subroutines", style: "strong" },
+                                { text: ", and " },
+                                { text: "Memory Manipulation", style: "strong" },
+                                { text: "." },
+                            ]
+                        },
+
+                        {
+                            type: "list",
+                            items: [
+                                [{ text: "Arithmetic", style: "strong" }, { text: " perform mathematical and logical operations upon the values in registers." }],
+                                [{ text: "Register Manipulation", style: "strong" }, { text: " allow you to load values into registers or add immediate values to them." }],
+                                [{ text: "Branching and Subroutines", style: "strong" }, { text: " allow you to jump to different parts of your program, or call subroutines." }],
+                                [{ text: "Memory Manipulation", style: "strong" }, { text: " allow you to read from and write to the data memory." }]
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+
+        {
+            title: "Using the CPU",
+            badge: "Guide",
+
+            sections: [
+                {
+                    title: "Math and Registers",
+
+                    blocks: [
+                        {
+                            type: "paragraph",
+                            content: [
+                                { text: "The CPU has 16 registers, which are used to store values for use in your program. You can view or edit the contents of the registers in the " },
+                                { text: "Registers Panel", style: "strong" },
+                                { text: "." }
+                            ]
+                        },
+
+                        {
+                            type: "paragraph",
+                            content: [
+                                { text: "To perform mathematical operations, you can use the arithmetic instructions to manipulate the values in the registers. To reference a register for use in an instruction, you type the letter r followed by the register number (0- 15). For example, to reference register 3, you would type " },
+                                { text: "r3", style: "code" },
+                                { text: "." }
+                            ]
+                        },
+
+                        {
+                            type: "paragraph",
+                            content: [
+                                { text: "Register 0 is what is called a " },
+                                { text: "zero register", style: "strong" },
+                                { text: ", which means it always contains the value 0. You can read from it like a normal register, but you cannot write to it. Any attempt to write to r0 will be ignored. r0 will always contain and read as zero, which can be useful for certain operations, such as clearing a register or comparing values." }
+                            ]
+                        }
+                    ]
+                },
+
+                {
+                    title: "Branching and Subroutines",
+
+                    blocks: [
+                        {
+                            type: "paragraph",
+                            content: [
+                                { text: "To allow the creation and execution of complex programs, the CPU has to be able to " },
+                                { text: "compare values and conditions", style: "strong" },
+                                { text: ", and " },
+                                { text: "create loops and reusable functions", style: "strong" },
+                                { text: ". The Arithmetic-Logic Unit (ALU) can already perform mathematical and logical operations on values, so the CPU just has to be able to decide what to do depending on the result." }
+                            ]
+                        },
+
+                        {
+                            type: "paragraph",
+                            content: [
+                                { text: "The " },
+                                { text: "JMP", style: "strong" },
+                                { text: " and " },
+                                { text: "BRH", style: "strong" },
+                                { text: " instructions allow you to do just that. The JMP instruction takes in one number from 0-1023 and sets the address of the " },
+                                { text: "program counter", style: "strong" },
+                                { text: " to that value, effectively \"jumping\" over to that instruction. The BRH instruction functions similarly, although it will only jump if a certain condition is met; this is called " },
+                                { text: "conditional branching", style: "strong" },
+                                { text: ". The conditions are based off properties of the last calculation the ALU has made. These properties are called " },
+                                { text: "flags", style: "strong" },
+                                { text: ". There are two flags: " },
+                                { text: "Zero", style: "strong" },
+                                { text: " and " },
+                                { text: "Carry", style: "strong" },
+                                { text: ". The Zero flag is true if the result of the last calculation was equal to 0, while the Carry flag is true if the last calculation resulted in an overflow. These conditions can also be inverted, bringing the total number of conditions up to four: Zero, Not Zero, Carry, and Not Carry." }
+                            ]
+                        },
+
+                        {
+                            type: "paragraph",
+                            content: [
+                                { text: "JMP and BRH take care of creating loops and comparing conditions, while " },
+                                { text: "CAL", style: "strong" },
+                                { text: " and " },
+                                { text: "RET", style: "strong" },
+                                { text: " take care of creating reusable functions, called " },
+                                { text: "subroutines", style: "strong" },
+                                { text: ". The CAL instruction functions similarly to the JMP function, except it will " },
+                                { text: "push", style: "strong" },
+                                { text: " the instruction immediately after it to the " },
+                                { text: "Call Stack", style: "strong" },
+                                { text: ". The RET instruction can then be used to " },
+                                { text: "pop", style: "strong" },
+                                { text: " that saved address and jump back to it. This means that if you have a block of instructions with a RET instruction at the end, you can use CAL to jump to that block as many times as you want. You can even have a subroutine call another subroutine inside of it." }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+};
+
 export const Presets = {
 
     helloworld: {
@@ -1715,3 +1485,536 @@ HLT
     }
 
 }
+
+const About = {
+    title: "About",
+    description: "A web-based CPU emulator for learning assembly, CPU architecture, and low-level programming.",
+
+    cards: [
+        {
+            title: "Project Overview",
+            badge: "Info",
+            sections: [
+                {
+                    title: "What is this?",
+                    blocks: [
+                        {
+                            type: "paragraph",
+                            content: [
+                                { text: "This is a web-based emulator for a digital CPU, designed to go along with " },
+                                { text: "MattBatWings'", style: "link", href: "https://github.com/mattbatwings" },
+                                { text: "Redstone CPU", style: "link", href: "https://github.com/mattbatwings/BatPU-2" },
+                                { text: "I made this as a kind of companion project while I was building his in-game CPU design, as a way to better understand how and why everything works in a more technical way than just building the circuits." }
+                            ]
+                        }
+                    ]
+                },
+
+                {
+                    title: "Features",
+                    blocks: [
+                        {
+                            type: "list",
+                            items: [
+                                { text: "Complete emulator matching the capabilities of the original CPU" },
+                                { text: "Visual displays for program output" },
+                                { text: "Input controller for user interaction" },
+                                { text: "Display of the ALU flag states" },
+                                { text: "Panels to view the contents of the Registers, Memory, and Call Stack" },
+                                { text: "Text editor for writing and assembling programs based on the ISA" },
+                                { text: "Error detection and reporting" },
+                                { text: "Full ISA and Protocol documentation" },
+                                { text: "Preset programs that you can load into the editor" },
+                                { text: "A diagram of the CPU layout" },
+                                { text: "Tons of options for customization" },
+                                { text: "And much more!" }
+                            ]
+                        },
+
+                        {
+                            type: "paragraph",
+                            content: [
+                                { text: "For more information, check out the " },
+                                { text: "README", style: "link", href: "https://github.com/Cheze-Burgur/BatPU-Emulator/blob/main/.github/README.md" },
+                                { text: " in the project repository." }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+
+        {
+            title: "Credits",
+            badge: "Credits",
+
+            sections: [
+                {
+                    title: "Special Thanks to:",
+                    blocks: [
+                        {
+                            type: "list",
+                            items: [
+                                [
+                                    { text: "MattBatWings", style: ["strong", "link"], href: "https://github.com/mattbatwings" },
+                                    { text: " for the original CPU design, Instruction Set, Protocol, and for being an amazing teacher and great source of inspiration for this project." }
+                                ],
+                                [
+                                    { text: "AdoHTQ", style: ["strong", "link"], href: "https://github.com/AdoHTQ" },
+                                    { text: " for the original emulator layout/design." }
+                                ]
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+
+        {
+            title: "Contributors",
+            badge: "Credits",
+
+            sections: [
+                {
+                    title: "Special Thanks to:",
+                    blocks: [
+                        {
+                            type: "list",
+                            items: [
+                                [
+                                    { text: "ArmadilloMike", style: ["strong", "link"], href: "https://github.com/ArmadilloMike" },
+                                    { text: " for some bugfixing/styling help and feedback." }
+                                ]
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}
+
+const Changelog = [
+    {
+        version: "1.0.0",
+        tags: ["INITIAL RELEASE"],
+        date: "July 7, 2026",
+        entries: [
+            { text: "First public release of the emulator." },
+            { text: "ISA and Protocol implemented." },
+            { text: "Basic UI and controls functional." },
+            { text: "Documentation and Error Detection framework started." },
+        ]
+    },
+    {
+        version: "1.1.0",
+        tags: ["BUGFIXING", "UI & STYLING", "QUALITY OF LIFE"],
+        date: "July 8, 2026",
+        entries: [
+            { text: "Modal styling updated to improve consistency." },
+            { text: "Other general styling improvements." },
+            { text: "Improved execution rate slider" },
+            { text: "Fixed issue with memory display not updating correctly after device writes." },
+            { text: "Fixed bug with the controller not updating its state correctly when buttons are pressed." },
+            { text: "ISA and Protocol documentation finished." },
+            { text: "Added help and about pages." },
+            { text: "Added changelog." },
+            { text: "Will anyone actually read this?" },
+        ]
+    },
+    {
+        version: "1.2.0",
+        tags: ["NEW FEATURES", "UI & STYLING", "BUGFIXING"],
+        date: "July 9, 2026",
+        entries: [
+            { text: "Implemented error detection and handling." },
+            {
+                text: "Added line numbering to the side of the editor.",
+                children: [
+                    { text: "First column displays line numbers." },
+                    { text: "Second column displays instruction numbers (Ignores comments and empty lines)." },
+                ]
+            },
+            { text: "Added a stack display panel to show the size and top of the stack." },
+            {
+                text: [
+                    { text: "Made Program Counter render with " },
+                    { text: "cpu.pc - 1", style: "code" },
+                    { text: ". Temporary fix. Program Counter will be changed to start at 0 in future updates." },
+                ]
+            },
+            { text: "Added PC display placeholder for when the program counter is not running." },
+            { text: "Added a link to the project repository." },
+            { text: "Finished about page with project overview and features." },
+            { text: "Began work on the about page" },
+            { text: "Small styling improvements." },
+            { text: "There are probably a ton of bugs so if you find any please let me know!" },
+        ]
+    },
+    {
+        version: "1.2.1",
+        tags: ["UI & STYLING", "QUALITY OF LIFE"],
+        date: "July 10, 2026",
+        entries: [
+            { text: "Fixed bug with speed slider being off-center" },
+            { text: "Made UI panels/IO Windows wider" },
+            { text: "Improved sizing of text field gutter" },
+            {
+                text: "Disabled spellcheck underlining in editor",
+                children: [
+                    { text: "Built in error underlining will be added soon, probably" },
+                ]
+            },
+            { text: "Improved the look of stack display" },
+            { text: "Made resetting the CPU also reset the stack" },
+            { text: "Added credits in About page" },
+        ]
+    },
+    {
+        version: "1.3.0",
+        tags: ["NEW FEATURES", "QUALITY OF LIFE"],
+        date: "July 13, 2026",
+        entries: [
+            {
+                text: "Created menu for loading presets",
+                children: [
+                    { text: "Presets are just pre-written programs that are ready for use" },
+                    { text: "Credit is given to the creators of the programs" },
+                    {
+                        text: "More presets will be added as the emulator gets closer to being complete; currently it is only powerful enough to run the dvd logo program, one of the simplest programs in Matt's showcase, and it doesn't really work that well."
+                    },
+                ]
+            },
+            { text: "Added a folder in the repository for storing images for use in the preset menu" },
+            { text: "Added custom alert box library" },
+            { text: "Added a new type of button for use in the documentation menus" },
+            { text: "Fixed bug with the pixel display clearing both the buffer and front on clear" },
+        ]
+    },
+    {
+        version: "1.3.1",
+        tags: ["BUGFIXING"],
+        date: "July 16, 2026",
+        entries: [
+            { text: "Implemented the character set for the Character Display" },
+            { text: "Made writing to the character display actually work" },
+            { text: "Added a new preset using the character display" },
+            { text: "Added a new section to the help page" },
+        ]
+    },
+    {
+        version: "1.4.0",
+        tags: ["BUGFIXING", "QUALITY OF LIFE"],
+        date: "July 16, 2026",
+        entries: [
+            { text: "Improved the way fast execution rates are handled, drastically increasing speed" },
+            { text: "Made UI only update registers, memory cells, flags, etc. that were updated in that tick" },
+            {
+                text: [
+                    { text: "Made comments work with " },
+                    { text: ";", style: "code" },
+                    { text: ", " },
+                    { text: "//", style: "code" },
+                    { text: ", and " },
+                    { text: "#", style: "code" },
+                ]
+            },
+            { text: "Updated project README" },
+        ]
+    },
+    {
+        version: "1.4.1",
+        tags: ["BUGFIXING"],
+        date: "July 16, 2026",
+        entries: [
+            { text: "Added handlers for stack over/underflow" },
+            { text: "Fixed the missalignment between the ISA and Assembler for the LOD and STR instructions." },
+        ]
+    },
+    {
+        version: "1.5.0",
+        tags: ["NEW FEATURES", "QUALITY OF LIFE"],
+        date: "July 30, 2026",
+        entries: [
+            { text: "Increased the speed at which programs can run" },
+            { text: "Added the options to save and load programs to and from localStorage" },
+            { text: "Added the options to import/export programs as assembly (.as) files" },
+            { text: "Added the options to import/export programs as machine code (.mc) files" },
+        ]
+    },
+    {
+        version: "1.6.0",
+        tags: ["UI & STYLING"],
+        date: "August 9, 2026",
+        entries: [
+            {
+                text: "Completely refactored the styling system",
+                children: [
+                    { text: "Switched all hardcoded colors to CSS variables" },
+                    { text: "Cleaned up the basic styling, I think it looks a lot cleaner now :)" },
+                    {
+                        text: [
+                            { text: "Implemented Site Themes! You can now switch between the default and light modes, along with a special \"machine\" theme, which is based off of the original " },
+                            { text: "virtual machine's color scheme", style: "link", href: "https://github.com/AdoHTQ/Batpu2-VM" },
+                            { text: ". More themes will come soon!" },
+                        ]
+                    },
+                ]
+            },
+            {
+                text: [
+                    { text: "Added a new settings menu for switching between the different site themes. More functionality may be added later." },
+                ]
+            },
+            { text: "Updated README to better reflect recent changes and improvements" },
+        ]
+    },
+    {
+        version: "1.6.1",
+        tags: ["BUGFIXING"],
+        date: "August 9, 2026",
+        entries: [
+            {
+                text: "Fixed screen pixels",
+                children: [
+                    { text: "Pixels were being generated from top to bottom instead of bottom to top" },
+                ]
+            },
+            {
+                text: "Fixed controller button mapping",
+                children: [
+                    { text: "Buttons were mapped in the wrong order. Order should have been &lt; v &gt; ^ b a 1 2 instead of &lt; ^ V &gt; a b 1 2" },
+                ]
+            },
+        ]
+    },
+    {
+        version: "1.6.2",
+        tags: ["UI & STYLING"],
+        date: "August 17, 2026",
+        entries: [
+            {
+                text: [
+                    { text: "New \"Nord\" theme based off " },
+                    { text: "https://www.nordtheme.com", style: "link", href: "https://www.nordtheme.com" },
+                ]
+            },
+        ]
+    },
+    {
+        version: "1.7.0",
+        tags: ["QUALITY OF LIFE"],
+        date: "August 17, 2026",
+        entries: [
+            {
+                text: "Completely refactored the single large script.js file into multiple smaller, more managible files",
+                children: [
+                    { text: "main.js contains and initializes the Machine class" },
+                    { text: "ui.js handles UI updates" },
+                    { text: "cpu.js contains the main CPU logic" },
+                    { text: "assembler.js contains the built in assembler" },
+                    { text: "memory.js handles updates to the data memory" },
+                    { text: "devices.js contains the I/O devices and their logic" },
+                    { text: "saveManager.js handles saving and loading programs" },
+                    { text: "utils.js contains misc. helper functions" },
+                    { text: "docs.js contains the documentation" },
+                ]
+            },
+            { text: "Now that this large peice of housekeeping is done, i want to focus on making updates that are more focused on making new or improving existing features" },
+        ]
+    },
+    {
+        version: "1.8.0",
+        tags: ["QUALITY OF LIFE", "UI & STYLING"],
+        date: "August 30, 2026",
+        entries: [
+            { text: "Added basic mobile support. Still some bugs to work out but we'll get to those later" },
+        ]
+    },
+    {
+        version: "1.9.0",
+        tags: ["QUALITY OF LIFE", "NEW FEATURES"],
+        date: "September 11, 2026",
+        entries: [
+            {
+                text: "Added new settings:",
+                children: [
+                    { text: "Reset Confirmation on CPU reset and Page Refresh" },
+                    { text: "Editor Save Interval (Can be set to off or 5, 15, 30 seconds, 1 or 5 minutes)" },
+                    { text: "Default site panel (Mobile only)" },
+                    { text: "Keybind Remapping (Run, Step, Controller Buttons, etc.)" },
+                ]
+            },
+            {
+                text: "New site themes:",
+                children: [
+                    { text: "High Contrast (Dark)" },
+                    { text: "High Contrast (Light)" },
+                ]
+            },
+            { text: "Cleaned up modal styling" },
+        ]
+    },
+    {
+        version: "1.9.1",
+        tags: ["QUALITY OF LIFE", "ACCESSIBILITY"],
+        date: "September 20, 2026",
+        entries: [
+            { text: "Improved accessibility features" },
+            { text: "Created site.webmanifest file for better support as a Progressive Web App (PWA)" },
+            { text: "Added syntax highlighting to the editor (can be disabled in settings)" },
+            { text: "Most panels that display data in binary can now also display data in hexadecimal" },
+            { text: "styles.css file has been split into styles.css and themes.css for better organization" },
+            { text: "Probably some other changes" },
+        ]
+    },
+    {
+        version: "1.9.2",
+        tags: ["QUALITY OF LIFE"],
+        date: "September 26, 2026",
+        entries: [
+            { text: "Moved the settingsManager object to a separate file for better organization" },
+            {
+                text: "Added options to hide the line numbers beside the editor, replace the controller button text with the names of the keys they are mapped to, and highlight the instruction currently being executed in the editor"
+            },
+        ]
+    },
+    {
+        version: "1.10.0",
+        tags: ["NEW FEATURES", "QUALITY OF LIFE"],
+        date: "October 16, 2026",
+        entries: [
+            { text: "Added Fibonacci sequence preset." },
+            {
+                text: "Added an interactive diagram of the CPU's layout!",
+                children: [
+                    { text: "Major work in progress, but basic functionality is there." },
+                    { text: "Users can choose to render the diagram through a basic canvas or as an SVG." },
+                    { text: "Clicking on a component in the diagram will display information about it." },
+                    { text: "There are also some separate buttons that function the in same way as clicking on a component (for accessibility)." },
+                    {
+                        text: [
+                            { text: "Diagram layout is based on the diagram used by MattBatWings in his " },
+                            { text: "Tutorial Series", style: "link", href: "https://www.youtube.com/watch?v=osFa7nwHHz4&list=PL5LiOvrbVo8nPTtdXAdSmDWzu85zzdgRT" },
+                            { text: "." },
+                        ]
+                    },
+                ]
+            },
+            { text: "You can now click on the value display of the Execution Rate slider to type in a specific value." },
+            { text: "Other small changes :)" },
+            {
+                text: [
+                    { text: "As always, feel free to " },
+                    { text: "leave suggestions for improvements", style: "link", href: "https://github.com/Cheze-Burgur/BatPU-Emulator---Web-Port/discussions" },
+                    { text: ", or " },
+                    { text: "open a pull request", style: "link", href: "https://github.com/Cheze-Burgur/BatPU-Emulator---Web-Port/pulls" },
+                    { text: " if you find a bug, or if you want to contribute to the project!" },
+                ]
+            },
+        ]
+    },
+    {
+        version: "1.10.1",
+        tags: ["UI & Styling"],
+        date: "October 17, 2026",
+        entries: [
+            {
+                text: "I know I said I would work on the diagram, but there were some styling issues that were annoying me, so I fixed those first.",
+                children: [
+                    { text: "Removed redundant theme variables" },
+                    { text: "Went back and redid color selection for the machine and nord themes to improve text contrast" },
+                    { text: "Replaced repeated calls of accent colors with more semantic variables so accent colors could actually be their respective colors" },
+                    { text: "Improved the styling of tables" },
+                    { text: "Properly centered the I/O devices" },
+                    { text: "Made the I/O devices larger" },
+                    { text: "Fixed a lot of issues with the mobile problems panel" },
+                    { text: "Added slide-in animations for the mobile navigation and problems panel" },
+                    { text: "Disabled text selection on all buttons and diagram components" },
+                    {
+                        text: [
+                            { text: "Added new " },
+                            { text: "Solarized", style: "link", href: "https://ethanschoonover.com/solarized/" },
+                            { text: " color themes" },
+                        ]
+                    },
+                ]
+            },
+        ]
+    },
+    {
+        version: "1.11.0",
+        tags: ["NEW FEATURES", "QUALITY OF LIFE"],
+        date: "November 27, 2026",
+        entries: [
+            {
+                text: "After a long break, I've finally finished the diagram!",
+                children: [
+                    { text: "The diagram is fully functional, displaying a map of the CPU layout" },
+                    { text: "Clicking a component in the diagram will display information about it" },
+                ]
+            },
+            {
+                text: [
+                    { text: "README.md", style: "code" },
+                    { text: " has been updated to reflect latest updates" },
+                ]
+            },
+            {
+                text: "Added breakpoints to the editor",
+                children: [
+                    { text: "Clicking the buttons to the side of the line numbers will toggle a breakpoint on that line" },
+                    { text: "Breakpoints will be highlighted in red" },
+                    { text: "When the CPU is running, it will pause when it reaches a breakpoint" },
+                ]
+            },
+            { text: "You can now step backwards through the program execution" },
+            {
+                text: "You can now directly edit the values of registers and memory cells via the new inputs that appear on click",
+                children: [
+                    {
+                        text: [
+                            { text: "You can enter decimal values, or you can enter binary/hex values by using the " },
+                            { text: "0b", style: "code" },
+                            { text: " or " },
+                            { text: "0x", style: "code" },
+                            { text: " prefixes" },
+                        ]
+                    },
+                ]
+            },
+            { text: "Updated changelog to better use semantic versioning instead of what I was doing before" },
+        ]
+    },
+    {
+        version: "1.12.0",
+        tags: ["QUALITY OF LIFE", "UI & STYLING"],
+        date: "November 28, 2026",
+        entries: [
+            {
+                text: "Added deterministic randomness to the RNG",
+                children: [
+                    { text: "You can enable or disable the set seed in the settings" },
+                    { text: "You can also set the value of the seed in the settings" },
+                ]
+            },
+            { text: "Updated styling for most input fields" },
+            { text: "Made invalid input reporting consistent across fields" },
+        ]
+    },
+    {
+        version: "1.13.0",
+        tags: ["QUALITY OF LIFE", "UI & STYLING"],
+        date: "November 29, 2026",
+        entries: [
+            {
+                text: "Improved upon the problems panel",
+                children: [
+                    { text: "The detection framework now detects errors regarding the whole program instead of just individual instructions" },
+                    { text: "There are now warnings that use the previously unused status" }
+                ]
+            },
+            { text: "Completely refactored most of the documentation pages" }
+        ]
+    }
+];
