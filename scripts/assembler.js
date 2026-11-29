@@ -1,4 +1,127 @@
 const MAX_PROGRAM_INSTRUCTIONS = 1024;
+const OPCODES = Object.freeze({
+    NOP: 0,
+    HLT: 1,
+
+    ADD: 2,
+    SUB: 3,
+    NOR: 4,
+    AND: 5,
+    XOR: 6,
+    RSH: 7,
+
+    LDI: 8,
+    ADI: 9,
+
+    JMP: 10,
+    BRH: 11,
+    CAL: 12,
+    RET: 13,
+
+    LOD: 14,
+    STR: 15
+});
+const PSEUDOINSTRUCTIONS = Object.freeze({
+    CMP: {
+        operandCount: 2,
+        registers: [0, 1],
+        expand: args => ["SUB", args[0], args[1], "r0"]
+    },
+
+    MOV: {
+        operandCount: 2,
+        registers: [0, 1],
+        expand: args => ["ADD", args[0], "r0", args[1]]
+    },
+
+    LSH: {
+        operandCount: 2,
+        registers: [0, 1],
+        expand: args => ["ADD", args[0], args[0], args[1]]
+    },
+
+    INC: {
+        operandCount: 1,
+        registers: [0],
+        expand: args => ["ADI", args[0], "1"]
+    },
+
+    DEC: {
+        operandCount: 1,
+        registers: [0],
+        expand: args => ["ADI", args[0], "-1"]
+    },
+
+    NOT: {
+        operandCount: 2,
+        registers: [0, 1],
+        expand: args => ["NOR", args[0], "r0", args[1]]
+    },
+
+    NEG: {
+        operandCount: 2,
+        registers: [0, 1],
+        expand: args => ["SUB", "r0", args[0], args[1]]
+    }
+});
+const BRANCH_CONDITIONS = Object.freeze({
+    // Zero
+    "0": 0,
+    "Z": 0,
+    "ZERO": 0,
+    "EQ": 0,
+    "=": 0,
+
+    // Not zero
+    "!0": 1,
+    "!Z": 1,
+    "NZ": 1,
+    "!ZERO": 1,
+    "NZERO": 1,
+    "NOTZERO": 1,
+    "NE": 1,
+    "!=": 1,
+
+    // Carry
+    "C": 2,
+    "CARRY": 2,
+    "GE": 2,
+    ">=": 2,
+
+    // Not carry
+    "!C": 3,
+    "NC": 3,
+    "!CARRY": 3,
+    "NCARRY": 3,
+    "NOTCARRY": 3,
+    "LT": 3,
+    "<": 3
+});
+const IO_SYMBOLS = Object.freeze({
+    pixel_x: 240,
+    pixel_y: 241,
+    draw_pixel: 242,
+    clear_pixel: 243,
+    load_pixel: 244,
+    buffer_screen: 245,
+    clear_screen_buffer: 246,
+    write_char: 247,
+    buffer_chars: 248,
+    clear_chars_buffer: 249,
+    show_number: 250,
+    clear_number: 251,
+    signed_mode: 252,
+    unsigned_mode: 253,
+    rng: 254,
+    controller_input: 255
+});
+const CHARACTER_LITERALS = Object.freeze({
+    " ": 0,
+    ...Object.fromEntries([..."abcdefghijklmnopqrstuvwxyz"].map((character, index) => [character, index + 1])),
+    ".": 27,
+    "!": 28,
+    "?": 29
+});
 
 export default class Assembler {
 
@@ -17,17 +140,40 @@ export default class Assembler {
 
                 if (!lineText) return;
 
-                const normalized = lineText.replace(/\s+/g, " ");
-                const instruction = this.decodeInstruction(normalized, index + 1);
-                const lineProblems = this.validateInstruction(instruction);
+                const instruction = this.decodeInstruction(lineText, index + 1);
+                let instructionsToValidate = [instruction]
 
-                problems.push(...lineProblems);
+                // Expand pseudos
+                if (Object.hasOwn(PSEUDOINSTRUCTIONS, instruction.op)) {
+                    const pseudoProblems = this.validatePseudoinstruction(instruction);
+                    problems.push(...pseudoProblems);
+                    if (pseudoProblems.some(problem => problem.type === "error")) return;
 
-                if (lineProblems.some(problem => problem.type === "error")) {
-                    return;
+                    const pseudo = PSEUDOINSTRUCTIONS[instruction.op];
+                    const expanded = pseudo.expand(instruction.args);
+
+                    instructionsToValidate = [
+                        new Instruction(
+                            expanded[0],
+                            expanded.slice(1),
+                            instruction.line
+                        )
+                    ];
                 }
 
-                program.push(instruction);
+                // Validate real instructions
+                for (const expandedInstruction of instructionsToValidate) {
+                    const lineProblems =
+                        this.validateInstruction(expandedInstruction);
+
+                    problems.push(...lineProblems);
+
+                    if (lineProblems.some(problem => problem.type === "error")) {
+                        continue;
+                    }
+
+                    program.push(expandedInstruction);
+                }
             });
 
         const hasAssemblyErrors = problems.some(problem => problem.type === "error");
@@ -41,7 +187,7 @@ export default class Assembler {
 
     static decodeInstruction(line, lineNumber) {
 
-        const parts = line.split(" ");
+        const parts = line.match(/"(?:[^"]*)"|'(?:[^']*)'|\S+/g) ?? [];
         return new Instruction(parts[0].toUpperCase(), parts.slice(1), lineNumber);
 
     }
@@ -62,7 +208,7 @@ export default class Assembler {
             }
         };
         const addRangeProblem = (label, value, min, max) => {
-            const parsed = this.parseImmediate(value);
+            const parsed = this.parseValue(value);
             if (parsed < min || parsed > max) {
                 addError(`${label} must be between ${min} and ${max}`);
             }
@@ -120,7 +266,7 @@ export default class Assembler {
                 addCountError([2], `${op} requires 2 operands`);
 
                 addRegisterError(0, "Destination operand");
-                addImmediateError(1, `${op} immediate value`, 0, 255);
+                addImmediateError(1, `${op} immediate value`, -128, 255);
                 break;
 
             case "JMP":
@@ -134,7 +280,7 @@ export default class Assembler {
                 addCountError([2], `${op} requires a condition and an address`);
 
                 if (args.length > 0 && !this.isBranchCondition(args[0])) {
-                    addError("BRH condition must be one of: 0, Z, !0, !Z, C, !C");
+                    addError("Invalid BRH condition. See the Branching and Subroutines section of the help menu for a list of valid conditions");
                 }
 
                 addImmediateError(1, "BRH address", 0, 1023);
@@ -163,6 +309,38 @@ export default class Assembler {
         return problems;
     }
 
+    static validatePseudoinstruction(instruction) {
+        const problems = [];
+        const { op, args, line } = instruction;
+        const pseudo = PSEUDOINSTRUCTIONS[op];
+
+        const addError = message => {
+            problems.push({
+                type: "error",
+                message,
+                line
+            });
+        };
+
+        if (args.length !== pseudo.operandCount) {
+            addError(
+                `${op} requires ${pseudo.operandCount} operand${pseudo.operandCount === 1 ? "" : "s"}`
+            );
+        }
+
+        for (const index of pseudo.registers) {
+            if (index >= args.length) continue;
+
+            if (!this.isRegister(args[index])) {
+                addError(
+                    `Operand ${index + 1} must be a valid register`
+                );
+            }
+        }
+
+        return problems;
+    }
+
     static validateProgram(program) {
 
         const problems = [];
@@ -181,7 +359,7 @@ export default class Assembler {
             else if (instruction.op === "BRH") targetArgumentIndex = 1;
             else continue;
 
-            const target = this.parseImmediate(instruction.args[targetArgumentIndex]);
+            const target = this.parseValue(instruction.args[targetArgumentIndex]);
             if (target >= program.length) {
                 problems.push({
                     type: "warning",
@@ -198,13 +376,10 @@ export default class Assembler {
 
     static isValidOpcode(op) {
 
-        return [
-            "NOP", "HLT",
-            "ADD", "SUB", "NOR", "AND", "XOR", "RSH",
-            "LDI", "ADI",
-            "JMP", "BRH", "CAL", "RET",
-            "LOD", "STR"
-        ].includes(op);
+        return Object.hasOwn(
+            OPCODES,
+            op.toUpperCase()
+        );
 
     }
 
@@ -218,14 +393,24 @@ export default class Assembler {
 
         if (typeof value !== "string") return false;
 
-        const parsed = this.parseImmediate(value);
+        const parsed = this.parseValue(value);
         return Number.isInteger(parsed);
 
     }
 
     static isBranchCondition(value) {
+        return Object.hasOwn(
+            BRANCH_CONDITIONS,
+            value.toUpperCase()
+        );
+    }
 
-        return ["0", "Z", "!0", "!Z", "C", "!C"].includes(value.toUpperCase());
+    static parseValue(value) {
+
+        if (typeof value !== "string") return value;
+        const normalized = value.toLowerCase();
+        if (Object.hasOwn(IO_SYMBOLS, normalized)) return IO_SYMBOLS[normalized];
+        return this.parseImmediate(value);
 
     }
 
@@ -236,18 +421,28 @@ export default class Assembler {
         const value = str.trim();
         if (!value) return NaN;
 
+        // Character Literals
+        const characterMatch = value.match(/^(['"])([\s\S])\1$/);
+        if (characterMatch) {
+            const character = characterMatch[2].toLowerCase();
+            return CHARACTER_LITERALS[character] ?? NaN;
+        }
+
+        // Binary
         if (value.startsWith("0b")) {
             const bits = value.slice(2);
             if (!/^[01]+$/.test(bits)) return NaN;
             return parseInt(bits, 2);
         }
 
+        // Hex
         if (value.startsWith("0x")) {
             const digits = value.slice(2);
             if (!/^[0-9a-fA-F]+$/.test(digits)) return NaN;
             return parseInt(digits, 16);
         }
 
+        // Decimal
         const numeric = Number(value);
         return Number.isFinite(numeric) ? numeric : NaN;
 
@@ -280,16 +475,16 @@ export default class Assembler {
                     break;
 
                 case "JMP":
-                    enqueue(this.parseImmediate(instruction.args[0]));
+                    enqueue(this.parseValue(instruction.args[0]));
                     break;
 
                 case "BRH":
-                    enqueue(this.parseImmediate(instruction.args[1]));
+                    enqueue(this.parseValue(instruction.args[1]));
                     enqueue(next);
                     break;
 
                 case "CAL":
-                    enqueue(this.parseImmediate(instruction.args[0]));
+                    enqueue(this.parseValue(instruction.args[0]));
                     enqueue(next);
                     break;
 
@@ -311,53 +506,18 @@ export default class Assembler {
 
     }
 
-    static OPCODES = Object.freeze({
-        NOP: 0,
-        HLT: 1,
-
-        ADD: 2,
-        SUB: 3,
-        NOR: 4,
-        AND: 5,
-        XOR: 6,
-        RSH: 7,
-
-        LDI: 8,
-        ADI: 9,
-
-        JMP: 10,
-        BRH: 11,
-        CAL: 12,
-        RET: 13,
-
-        LOD: 14,
-        STR: 15
-    });
-
-    static BRANCH_CONDITIONS = Object.freeze({
-        "0": 0,
-        "Z": 0,
-
-        "!0": 1,
-        "!Z": 1,
-
-        "C": 2,
-
-        "!C": 3
-    });
-
     static encodeInstruction(instruction) {
 
         const { op, args } = instruction;
 
-        const opcode = this.OPCODES[op];
+        const opcode = OPCODES[op];
 
         if (opcode === undefined) {
             throw new Error(`Cannot encode unknown opcode "${op}"`);
         }
 
         const register = value => Number(value.slice(1));
-        const immediate = value => this.parseImmediate(value);
+        const immediate = value => this.parseValue(value);
 
         let machineCode = opcode << 12;
 
@@ -434,8 +594,7 @@ export default class Assembler {
             // Condition and PC Address
             case "BRH": {
 
-                const condition =
-                    this.BRANCH_CONDITIONS[args[0].toUpperCase()];
+                const condition = BRANCH_CONDITIONS[args[0].toUpperCase()];
 
                 const address = immediate(args[1]);
 
@@ -523,7 +682,7 @@ export default class Assembler {
             (machineCode >> 10) & 0x03;
 
         const opcodeEntry =
-            Object.entries(this.OPCODES)
+            Object.entries(OPCODES)
                 .find(([, value]) => value === opcode);
 
         if (!opcodeEntry) {

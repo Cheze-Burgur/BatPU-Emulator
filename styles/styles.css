@@ -908,7 +908,8 @@ input.cell-value-editor[aria-invalid="true"]:focus {
     color: var(--syntax-register);
 }
 
-.syntax-number {
+.syntax-number,
+.syntax-character {
     color: var(--syntax-number);
 }
 
@@ -1612,6 +1613,7 @@ input.cell-value-editor[aria-invalid="true"]:focus {
 #diagram-modal-body table,
 .doc-table {
     width: 100%;
+    margin: 20px 0;
     border: 1px solid var(--table-border);
     border-radius: var(--radius-sm);
     border-spacing: 0;

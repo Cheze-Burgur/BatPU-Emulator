@@ -100,24 +100,59 @@ function highlightAssembly(source) {
         "NOP", "HLT", "ADD", "SUB", "NOR", "AND", "XOR", "RSH",
         "LDI", "ADI", "JMP", "BRH", "CAL", "RET", "LOD", "STR"
     ]);
+    const pseudos = new Set([
+        "CMP", "MOV", "LSH", "INC", "DEC", "NOT", "NEG"
+    ]);
 
     return source.split("\n").map(line => {
         const commentStart = line.search(/[;#]|\/\//);
         const code = commentStart === -1 ? line : line.slice(0, commentStart);
         const comment = commentStart === -1 ? "" : line.slice(commentStart);
-        const highlighted = escapeHtml(code)
-            .replace(/\b(?:0b[01]+|0x[\da-f]+|\d+)\b|\br(?:1[0-5]|[0-9])\b/gi, token => {
-                const className = /^r(?:1[0-5]|[0-9])$/i.test(token)
-                    ? "syntax-register"
-                    : "syntax-number";
-                return `<span class="${className}">${escapeHtml(token)}</span>`;
-            })
-            .replace(/^\s*([a-z]+)\b/i, (match, token) => {
-                if (!opcodes.has(token.toUpperCase())) return match;
-                return match.replace(token, `<span class="syntax-opcode">${escapeHtml(token)}</span>`);
-            });
 
-        return highlighted + (comment ? `<span class="syntax-comment">${escapeHtml(comment)}</span>` : "");
+        const tokenRegex =
+            /(['"])([\s\S]*?)\1|0b[01]+|0x[\da-f]+|-?\d+|r(?:1[0-5]|[0-9])\b/gi;
+
+        let highlighted = "";
+        let lastIndex = 0;
+
+        for (const match of code.matchAll(tokenRegex)) {
+            const token = match[0];
+            const index = match.index;
+
+            highlighted += escapeHtml(code.slice(lastIndex, index));
+
+            let className;
+
+            if (/^(['"])/.test(token)) {
+                className = "syntax-character";
+            } else if (/^r(?:1[0-5]|[0-9])$/i.test(token)) {
+                className = "syntax-register";
+            } else {
+                className = "syntax-number";
+            }
+
+            highlighted += `<span class="${className}">${escapeHtml(token)}</span>`;
+            lastIndex = index + token.length;
+        }
+
+        highlighted += escapeHtml(code.slice(lastIndex));
+
+        highlighted = highlighted.replace(
+            /^\s*([a-z]+)\b/i,
+            (match, token) => {
+                if (!opcodes.has(token.toUpperCase()) && !pseudos.has(token.toUpperCase())) return match;
+
+                return match.replace(
+                    token,
+                    `<span class="syntax-opcode">${escapeHtml(token)}</span>`
+                );
+            }
+        );
+
+        return highlighted +
+            (comment
+                ? `<span class="syntax-comment">${escapeHtml(comment)}</span>`
+                : "");
     }).join("\n") + "\n";
 }
 

@@ -1,30 +1,3 @@
-/* ============================================================
-    DOCUMENTATION:
-    This file contains the structural data for the
-    documentation menus.
-
-    DOC SECTIONS:
-    - Instruction set architecture
-      (ISA)
-    - I/O Protocol
-    - Help Guide
-    - About Page
-    - Preset Browser
-    - Changelog
-
-    FILE STRUCTURE:
-    This file is broken into two main parts. The
-    first part consists of the Documentation object,
-    with each nested object inside correspoding to one
-    of the documentaion sections. These objects then
-    contain the section title and a render() method
-    that returns the structure of the modal.
-
-    The second part consists of the data used to populate
-    the modals dynamically. It contains infomation on the
-    ISA and Protocol, and the data for the preset programs
-============================================================ */
-
 /* ===== Main Documentation object and class ===== */
 export class DocumentationManager {
 
@@ -116,6 +89,28 @@ function renderBlock(block) {
 
         case "code":
             return `<pre class="doc-code">${block.content}</pre>`;
+
+        case "table":
+            return `
+                <table class="doc-table">
+                    <thead>
+                        <tr>
+                            ${block.header.map(header => `
+                                <th>${renderInline(header)}</th>
+                            `).join("")}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${block.rows.map(row => `
+                            <tr>
+                                ${row.map(cell => `
+                                    <td>${renderInline(cell)}</td>
+                                `).join("")}
+                            </tr>
+                        `).join("")}
+                    </tbody>
+                </table>
+            `;
 
         default:
             return "";
@@ -237,122 +232,169 @@ export const Documentation = {
         title: "Instruction Set",
 
         render() {
+            const renderInstructionCards = (instructionSet, isPseudo = false) => {
+                let html = "";
 
-            let html = `
-            <div class="doc-page">
-                <div class="doc-header">
-                    <h1>Instruction Set</h1>
-                    <p>
-                        Complete reference of all CPU instructions.
-                    </p>
-                </div>
-        `;
+                for (const [name, data] of Object.entries(instructionSet)) {
+                    const category = data.category || "General";
+                    const operands = data.operands || [];
+                    const flags = data.flags || [];
+                    const example = data.example || "";
+                    const pseudo = data.pseudo || "";
+                    const resolution = data.resolution || "";
 
-            for (const [name, data] of Object.entries(Instructions)) {
-                const category = data.category || "General";
-                const operands = Array.isArray(data.operands) ? data.operands : [];
-                const flags = Array.isArray(data.flags) ? data.flags : [];
-                const example = data.example || "";
-                const pseudo = data.pseudo || "";
-
-                html += `
-            <div class="doc-card">
-
-                <div class="doc-card-header">
-                    <h2>${name}</h2>
-                    <span class="doc-badge">${category}</span>
-                </div>
-
-                <div class="doc-section">
-                    <h3>Description</h3>
-                    <p>${data.description || ""}</p>
-                </div>
-
-                <div class="doc-section">
-                    <h3>Syntax</h3>
-                    <pre class="doc-code">${data.syntax || ""}</pre>
-                </div>
-            `;
-
-                if (pseudo) {
                     html += `
-                <div class="doc-section">
-                    <h3>Pseudocode</h3>
-                    <pre class="doc-code">${pseudo}</pre>
-                </div>
-            `;
-                }
+                <div class="doc-card">
 
-                html += `
+                    <div class="doc-card-header">
+                        <h2>${name}</h2>
+                        <span class="doc-badge">${category}</span>
+                    </div>
+
+                    <div class="doc-section">
+                        <h3>Description</h3>
+                        <p>${data.description || ""}</p>
+                    </div>
+
+                    <div class="doc-section">
+                        <h3>Syntax</h3>
+                        <pre class="doc-code">${data.syntax || ""}</pre>
+                    </div>
+            `;
+
+                    // Real instruction pseudocode
+                    if (pseudo) {
+                        html += `
+                    <div class="doc-section">
+                        <h3>Pseudocode</h3>
+                        <pre class="doc-code">${pseudo}</pre>
+                    </div>
+                `;
+                    }
+
+                    // Pseudoinstruction resolution
+                    if (resolution) {
+                        html += `
+                    <div class="doc-section">
+                        <h3>Resolution</h3>
+                        <pre class="doc-code">${resolution}</pre>
+                    </div>
+                `;
+                    }
+
+                    // Operands
+                    html += `
                 <div class="doc-section">
                     <h3>Operands</h3>
                     <table class="doc-table">
             `;
 
-                if (operands.length) {
-                    operands.forEach((operand, i) => {
-                        const operandName = Array.isArray(operand) ? operand[0] : operand;
-                        const operandDesc = Array.isArray(operand) ? operand[1] : "";
+                    if (operands.length) {
+                        operands.forEach(operand => {
+                            const operandName =
+                                Array.isArray(operand) ? operand[0] : operand;
+
+                            const operandDesc =
+                                Array.isArray(operand) ? operand[1] : "";
+
+                            html += `
+                        <tr>
+                            <td>${operandName}</td>
+                            <td>${operandDesc}</td>
+                        </tr>
+                    `;
+                        });
+                    } else {
                         html += `
-                    <tr>
-                        <td>${operandName}</td>
-                        <td>${operandDesc}</td>
-                    </tr>
-                `;
-                    });
-                } else {
-                    html += `
                     <tr>
                         <td colspan="2">No operands</td>
                     </tr>
                 `;
-                }
+                    }
 
-                html += `
+                    html += `
                     </table>
                 </div>
             `;
 
-                if (flags.length) {
-                    html += `
-                <div class="doc-section">
-                    <h3>Flags</h3>
-                    <div class="doc-tags">
-            `;
-
-                    flags.forEach(flag => {
+                    // Flags
+                    if (flags.length) {
                         html += `
-                    <span class="doc-tag">${flag}</span>
+                    <div class="doc-section">
+                        <h3>Flags</h3>
+                        <div class="doc-tags">
                 `;
-                    });
 
-                    html += `
+                        flags.forEach(flag => {
+                            html += `
+                        <span class="doc-tag">${flag}</span>
+                    `;
+                        });
+
+                        html += `
+                        </div>
                     </div>
-                </div>
-            `;
-                }
+                `;
+                    }
 
+                    // Example
+                    if (example) {
+                        html += `
+                    <div class="doc-section">
+                        <h3>Example</h3>
+                        <pre class="doc-code">${example}</pre>
+                    </div>
+                `;
+                    }
 
-                if (example) {
                     html += `
-                <div class="doc-section">
-                    <h3>Example</h3>
-                    <pre class="doc-code">${example}</pre>
                 </div>
             `;
                 }
 
-                html += `
+                return html;
+            };
+
+            return `
+        <div class="doc-page">
+
+            <div class="doc-header">
+                <h1>Instruction Set</h1>
+                <p>
+                    Complete reference of all CPU instructions
+                    and pseudoinstructions.
+                </p>
             </div>
-            `;
-            }
 
-            html += `
+            <div class="doc-card">
+                <div class="doc-section">
+                    <h2>Instructions</h2>
+                    <p>
+                        These are the instructions supported directly by
+                        the CPU hardware.
+                    </p>
+                </div>
             </div>
-        `;
 
-            return html;
+            ${renderInstructionCards(Instructions)}
 
+            <div class="doc-card">
+                <div class="doc-section">
+                    <h2>Pseudoinstructions</h2>
+                    <p>
+                        Pseudoinstructions are convenient assembly commands
+                        that are translated into one or more real instructions
+                        by the assembler. They are used by this CPU architecture
+                        to get around the four-bit limit to opcodes, and therefore
+                        pseudoinstructions do not have their own opcodes.
+                    </p>
+                </div>
+            </div>
+
+            ${renderInstructionCards(Pseudoinstructions, true)}
+
+        </div>
+    `;
         }
 
     },
@@ -516,7 +558,7 @@ const Instructions = {
         operands: [],
 
         description:
-            "No operation."
+            "No operation. Opcode 0000"
 
     },
 
@@ -527,7 +569,7 @@ const Instructions = {
         operands: [],
 
         description:
-            "Halts the program."
+            "Halts the program. Opcode 0001"
 
     },
 
@@ -544,7 +586,7 @@ const Instructions = {
         ],
 
         description:
-            "Adds two registers.",
+            "Adds two registers. Opcode 0010",
 
         flags: ["Z", "C"],
 
@@ -567,7 +609,7 @@ const Instructions = {
         ],
 
         description:
-            "Subtracts two registers.",
+            "Subtracts two registers. Opcode 0011",
 
         flags: ["Z", "C"],
 
@@ -590,7 +632,7 @@ const Instructions = {
         ],
 
         description:
-            "Preforms bitwise NOR upon two registers.",
+            "Preforms bitwise NOR upon two registers. Opcode 0100",
 
         flags: ["Z", "C"],
 
@@ -613,7 +655,7 @@ const Instructions = {
         ],
 
         description:
-            "Preforms bitwise AND upon two registers.",
+            "Preforms bitwise AND upon two registers. Opcode 0101",
 
         flags: ["Z", "C"],
 
@@ -636,7 +678,7 @@ const Instructions = {
         ],
 
         description:
-            "Preforms bitwise XOR upon two registers.",
+            "Preforms bitwise XOR upon two registers. Opcode 0110",
 
         flags: ["Z", "C"],
 
@@ -658,7 +700,7 @@ const Instructions = {
         ],
 
         description:
-            "Shifts the bits of a register to the right.",
+            "Shifts the bits of a register to the right. Opcode 0111",
 
         flags: ["Z", "C"],
 
@@ -680,7 +722,7 @@ const Instructions = {
         ],
 
         description:
-            "Loads a value into a register.",
+            "Loads a value into a register. Opcode 1000",
 
         pseudo: "rA = val;",
 
@@ -700,7 +742,7 @@ const Instructions = {
         ],
 
         description:
-            "Adds a value to a register.",
+            "Adds a value to a register. Opcode 1001",
 
         flags: ["Z", "C"],
 
@@ -721,7 +763,7 @@ const Instructions = {
         ],
 
         description:
-            "Jumps to the specified instruction address.",
+            "Jumps to the specified instruction address. Opcode 1010",
 
         pseudo: "PC = address;",
 
@@ -741,7 +783,7 @@ const Instructions = {
         ],
 
         description:
-            "Jumps to the specified instruction address if the condition is true.",
+            "Jumps to the specified instruction address if the condition is true. Opcode 1011",
 
         pseudo: "if (condition) PC = address;",
 
@@ -760,7 +802,7 @@ const Instructions = {
         ],
 
         description:
-            "Pushes the next address to the stack and jumps to the specified instruction address.",
+            "Pushes the next address to the stack and jumps to the specified instruction address. Opcode 1100",
 
         pseudo: "stack.push(PC + 1); PC = address;",
 
@@ -777,7 +819,7 @@ const Instructions = {
         operands: [],
 
         description:
-            "Pops the last address from the stack and jumps to that address.",
+            "Pops the last address from the stack and jumps to that address. Opcode 1101",
 
         pseudo: "PC = stack.pop();",
 
@@ -799,7 +841,7 @@ RET`
         ],
 
         description:
-            "Loads from the data memory.",
+            "Loads from the data memory. Opcode 1110",
 
         pseudo: "rB = mem[rA + offset];",
 
@@ -820,7 +862,7 @@ RET`
         ],
 
         description:
-            "Stores a value to the data memory.",
+            "Stores a value to the data memory. Opcode 1111",
 
         pseudo: "mem[rA + offset] = rB;",
 
@@ -829,6 +871,156 @@ RET`
     },
 
 };
+
+const Pseudoinstructions = {
+
+    CMP: {
+
+        category: "Pseudoinstruction",
+
+        syntax: "CMP rA rB",
+
+        operands: [
+            ["rA", "Source Register"],
+            ["rB", "Source Register"]
+        ],
+
+        description:
+            "Compares the contents of two registers.",
+
+        flags: ["Z", "C"],
+
+        resolution: "SUB rA rB r0",
+
+        example: "CMP r1 r5"
+
+    },
+
+    MOV: {
+
+        category: "Pseudoinstruction",
+
+        syntax: "MOV rA rB",
+
+        operands: [
+            ["rA", "Source Register"],
+            ["rB", "Destination Register"]
+        ],
+
+        description:
+            "Copies one register into another.",
+
+        resolution: "ADD rA r0 rB",
+
+        example: "MOV r1 r15"
+
+    },
+
+    LSH: {
+
+        category: "Pseudoinstruction",
+
+        syntax: "LSH rA rB",
+
+        operands: [
+            ["rA", "Source Register"],
+            ["rB", "Destination Register"]
+        ],
+
+        description:
+            "Shifts the bits of a register to the left.",
+
+        flags: ["Z", "C"],
+
+        resolution: "ADD rA rA rB",
+
+        example: "LSH r2 r1"
+
+    },
+
+    INC: {
+
+        category: "Pseudoinstruction",
+
+        syntax: "INC rA",
+
+        operands: [
+            ["rA", "Source Register"]
+        ],
+
+        description:
+            "Increments a register by one.",
+
+        flags: ["Z", "C"],
+
+        resolution: "ADI rA 1"
+
+    },
+
+    DEC: {
+
+        category: "Pseudoinstruction",
+
+        syntax: "DEC rA",
+
+        operands: [
+            ["rA", "Source Register"]
+        ],
+
+        description:
+            "Decrements a register by one.",
+
+        flags: ["Z", "C"],
+
+        resolution: "ADI rA 255"
+
+    },
+
+    NOT: {
+
+        category: "Pseudoinstruction",
+
+        syntax: "NOT rA rB",
+
+        operands: [
+            ["rA", "Source Register"],
+            ["rB", "Destination Register"]
+        ],
+
+        description:
+            "Inverts the bits of a register (Bitwise NOT).",
+
+        flags: ["Z", "C"],
+
+        resolution: "NOR rA r0 rB",
+
+        example: "NOT r2 r4"
+
+    },
+
+    NEG: {
+
+        category: "Pseudoinstruction",
+
+        syntax: "NEG rA rB",
+
+        operands: [
+            ["rA", "Source Register"],
+            ["rB", "Destination Register"]
+        ],
+
+        description:
+            "Negates a register (8-Bit 2's Complement).",
+
+        flags: ["Z", "C"],
+
+        resolution: "SUB r0 rA rB",
+
+        example: "NEG r7 r8"
+
+    },
+
+}
 
 export const DiagramComponents = {
 
@@ -1189,6 +1381,95 @@ const Help = {
                                 { text: " and " },
                                 { text: "Carry", style: "strong" },
                                 { text: ". The Zero flag is true if the result of the last calculation was equal to 0, while the Carry flag is true if the last calculation resulted in an overflow. These conditions can also be inverted, bringing the total number of conditions up to four: Zero, Not Zero, Carry, and Not Carry." }
+                            ]
+                        },
+
+                        {
+                            type: "paragraph",
+                            content: [{ text: "Possible conditions for branching include:" }]
+                        },
+
+                        {
+                            type: "table",
+
+                            header: [
+                                [{ text: "Condition" }],
+                                [{ text: "Aliases" }],
+                                [{ text: "Description" }]
+                            ],
+
+                            rows: [
+                                [
+                                    [{ text: "Zero (Z)", style: "strong" }],
+                                    [
+                                        { text: "0", style: "code" },
+                                        { text: "  " },
+                                        { text: "Z", style: "code" },
+                                        { text: "  " },
+                                        { text: "ZERO", style: "code" },
+                                        { text: "  " },
+                                        { text: "EQ", style: "code" },
+                                        { text: "  " },
+                                        { text: "=", style: "code" }
+                                    ],
+                                    [{ text: "Branches when the Zero flag is set (result equals zero)." }]
+                                ],
+
+                                [
+                                    [{ text: "Not Zero (!Z)", style: "strong" }],
+                                    [
+                                        { text: "!0", style: "code" },
+                                        { text: "  " },
+                                        { text: "!Z", style: "code" },
+                                        { text: "  " },
+                                        { text: "NZ", style: "code" },
+                                        { text: "  " },
+                                        { text: "!ZERO", style: "code" },
+                                        { text: "  " },
+                                        { text: "NZERO", style: "code" },
+                                        { text: "  " },
+                                        { text: "NOTZERO", style: "code" },
+                                        { text: "  " },
+                                        { text: "NE", style: "code" },
+                                        { text: "  " },
+                                        { text: "!=", style: "code" }
+                                    ],
+                                    [{ text: "Branches when the Zero flag is not set (result is not zero)." }]
+                                ],
+
+                                [
+                                    [{ text: "Carry (C)", style: "strong" }],
+                                    [
+                                        { text: "C", style: "code" },
+                                        { text: "  " },
+                                        { text: "CARRY", style: "code" },
+                                        { text: "  " },
+                                        { text: "GE", style: "code" },
+                                        { text: "  " },
+                                        { text: ">=", style: "code" }
+                                    ],
+                                    [{ text: "Branches when the Carry flag is set (result overflowed)." }]
+                                ],
+
+                                [
+                                    [{ text: "Not Carry (!C)", style: "strong" }],
+                                    [
+                                        { text: "!C", style: "code" },
+                                        { text: "  " },
+                                        { text: "NC", style: "code" },
+                                        { text: "  " },
+                                        { text: "!CARRY", style: "code" },
+                                        { text: "  " },
+                                        { text: "NCARRY", style: "code" },
+                                        { text: "  " },
+                                        { text: "NOTCARRY", style: "code" },
+                                        { text: "  " },
+                                        { text: "LT", style: "code" },
+                                        { text: "  " },
+                                        { text: "<", style: "code" }
+                                    ],
+                                    [{ text: "Branches when the Carry flag is not set. (result didn't overflow)" }]
+                                ]
                             ]
                         },
 
@@ -2015,6 +2296,24 @@ const Changelog = [
                 ]
             },
             { text: "Completely refactored most of the documentation pages" }
+        ]
+    },
+    {
+        version: "1.13.1",
+        tags: ["NEW FEATURES", "BUGFIXING"],
+        date: "November 29, 2026",
+        entries: [
+            {
+                text: "Parity changes for the emulator to match Matt's assembler",
+                children: [
+                    { text: "Allowed immediate values to be written as negative numbers (range is now -128 to 255)" },
+                    { text: "Added support for character literals as immediate values. You can use any letter, along with some punctuation, enclosed in single or double quotes" },
+                    { text: "Expanded the list of valid branch condition aliases (see help menu)" },
+                    { text: "Added full support for the pseudoinstructions used by Matt's assembler (see ISA reference)" }
+                ]
+            },
+            { text: "Improved the way syntax highlighting is applied" },
+            { text: "Removed some unnecessary duplicate definitions" },
         ]
     }
 ];
