@@ -560,7 +560,7 @@ input[type="number"][aria-invalid="true"] {
     gap: 4px;
     padding: 10px;
     border-radius: var(--radius-sm);
-    transition: border-color 0.15s, box-shadow 0.15s, color 0.15s;
+    transition: background-color 0.15s, border-color 0.15s, box-shadow 0.15s, color 0.15s;
 }
 
 .flag-box {
@@ -594,6 +594,14 @@ input[type="number"][aria-invalid="true"] {
     font-weight: bold;
     background: linear-gradient(to bottom, var(--surface), var(--surface-2));
     border: 2px solid var(--border);
+}
+
+.stack-box:hover {
+    border-color: var(--accent-text);
+}
+
+.flag-box:not(.active):hover {
+    border-color: var(--flag-active);
 }
 
 /* ===== Memory and Registers ===== */
@@ -715,10 +723,14 @@ input[type="number"][aria-invalid="true"] {
 }
 
 .reg-dec.cell-edit-trigger:hover,
+.reg-dec.cell-edit-trigger:focus-visible {
+    outline: 1px solid var(--reg-cell-accent);
+    outline-offset: 1px;
+}
+
 .mem-dec.cell-edit-trigger:hover,
-.reg-dec.cell-edit-trigger:focus-visible,
 .mem-dec.cell-edit-trigger:focus-visible {
-    outline: 1px solid var(--accent-blue);
+    outline: 1px solid var(--mem-cell-accent);
     outline-offset: 1px;
 }
 
@@ -761,6 +773,30 @@ input.cell-value-editor[aria-invalid="true"]:focus {
 .bin-bottom {
     font-size: 10px;
     letter-spacing: 1px;
+}
+
+.reg-cell,
+.mem-cell {
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.reg-cell:hover,
+.reg-cell:focus-within,
+.mem-cell:hover,
+.mem-cell:focus-within,
+.flag-box:hover,
+.stack-box:hover {
+    background: var(--table-row-hover-bg);
+}
+
+.reg-cell:hover,
+.reg-cell:focus-within {
+    border-color: var(--reg-cell-accent);
+}
+
+.mem-cell:hover,
+.mem-cell:focus-within {
+    border-color: var(--mem-cell-accent);
 }
 
 /* ===== Editor Panel ===== */
