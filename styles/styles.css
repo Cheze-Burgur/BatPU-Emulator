@@ -908,6 +908,11 @@ input.cell-value-editor[aria-invalid="true"]:focus {
     color: var(--syntax-register);
 }
 
+.syntax-symbol {
+    color: var(--syntax-number);
+    font-weight: 700;
+}
+
 .syntax-number,
 .syntax-character {
     color: var(--syntax-number);

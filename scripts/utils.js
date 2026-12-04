@@ -1,3 +1,5 @@
+import Assembler from "./assembler.js";
+
 const clamp = (v, max) => Math.min(max - 1, Math.max(0, v));
 const toBin = v => (v & 0xff).toString(2).padStart(8, "0");
 const formatBinaryRows = v => {
@@ -110,7 +112,7 @@ function highlightAssembly(source) {
         const comment = commentStart === -1 ? "" : line.slice(commentStart);
 
         const tokenRegex =
-            /(['"])([\s\S]*?)\1|0b[01]+|0x[\da-f]+|-?\d+|r(?:1[0-5]|[0-9])\b/gi;
+            /(['"])([\s\S]*?)\1|0b[01]+|0x[\da-f]+|-?\d+|r(?:1[0-5]|[0-9])\b|[a-z_][a-z0-9_]*\b/gi;
 
         let highlighted = "";
         let lastIndex = 0;
@@ -127,11 +129,15 @@ function highlightAssembly(source) {
                 className = "syntax-character";
             } else if (/^r(?:1[0-5]|[0-9])$/i.test(token)) {
                 className = "syntax-register";
+            } else if (Assembler.isIOSymbol(token)) {
+                className = "syntax-symbol";
             } else {
-                className = "syntax-number";
+                className = /^-?\d|^0[bx]/i.test(token) ? "syntax-number" : null;
             }
 
-            highlighted += `<span class="${className}">${escapeHtml(token)}</span>`;
+            highlighted += className
+                ? `<span class="${className}">${escapeHtml(token)}</span>`
+                : escapeHtml(token);
             lastIndex = index + token.length;
         }
 

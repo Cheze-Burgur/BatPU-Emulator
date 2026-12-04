@@ -405,11 +405,16 @@ export default class Assembler {
         );
     }
 
+    static isIOSymbol(value) {
+        return typeof value === "string"
+            && Object.hasOwn(IO_SYMBOLS, value.toLowerCase());
+    }
+
     static parseValue(value) {
 
         if (typeof value !== "string") return value;
         const normalized = value.toLowerCase();
-        if (Object.hasOwn(IO_SYMBOLS, normalized)) return IO_SYMBOLS[normalized];
+        if (this.isIOSymbol(value)) return IO_SYMBOLS[normalized];
         return this.parseImmediate(value);
 
     }

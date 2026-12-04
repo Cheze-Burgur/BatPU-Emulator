@@ -75,7 +75,7 @@ export default class CPU {
 
     getMemoryAddress(baseRegister, offsetValue = 0) {
 
-        return (this.registers[baseRegister] + Assembler.parseImmediate(offsetValue)) & 0xff;
+        return (this.registers[baseRegister] + Assembler.parseValue(offsetValue)) & 0xff;
 
     }
 
@@ -197,7 +197,7 @@ export default class CPU {
     executeLDI(args) {
 
         const rA = this.parseRegister(args[0]);
-        const val = Assembler.parseImmediate(args[1]);
+        const val = Assembler.parseValue(args[1]);
         this.writeRegister(rA, val);
 
     }
@@ -205,7 +205,7 @@ export default class CPU {
     executeADI(args) {
 
         const rA = this.parseRegister(args[0]);
-        const val = Assembler.parseImmediate(args[1]);
+        const val = Assembler.parseValue(args[1]);
         const res = this.registers[rA] + val;
         this.flags.C = res > 255 ? 1 : 0;
         this.writeRegister(rA, res & 0xff);
@@ -216,7 +216,7 @@ export default class CPU {
     /* Branching and Subroutine Instructions */
     executeJMP(args) {
 
-        const addr = Assembler.parseImmediate(args[0]);
+        const addr = Assembler.parseValue(args[0]);
         this.pc = addr;
 
     }
@@ -224,7 +224,7 @@ export default class CPU {
     executeBRH(args) {
 
         const cond = args[0].toUpperCase();
-        const addr = Assembler.parseImmediate(args[1]);
+        const addr = Assembler.parseValue(args[1]);
         const isZero = this.flags.Z === 1;
         const isCarry = this.flags.C === 1;
         if (cond === "0" || cond === "Z") {
@@ -246,7 +246,7 @@ export default class CPU {
 
         this.stack.push(this.pc);
 
-        this.pc = Assembler.parseImmediate(args[0]);
+        this.pc = Assembler.parseValue(args[0]);
 
     }
 
@@ -263,7 +263,7 @@ export default class CPU {
     executeLOD(args) {
 
         const [rA, rB] = this.parseRegisters(args.slice(0, 2), 2, "LOD");
-        const offset = args.length === 3 ? Assembler.parseImmediate(args[2]) : 0;
+        const offset = args.length === 3 ? Assembler.parseValue(args[2]) : 0;
         const addr = this.getMemoryAddress(rA, offset);
 
         this.writeRegister(rB, this.memory.read(addr));
@@ -272,7 +272,7 @@ export default class CPU {
     executeSTR(args) {
 
         const [rA, rB] = this.parseRegisters(args.slice(0, 2), 2, "STR");
-        const offset = args.length === 3 ? Assembler.parseImmediate(args[2]) : 0;
+        const offset = args.length === 3 ? Assembler.parseValue(args[2]) : 0;
         const addr = this.getMemoryAddress(rA, offset);
 
         this.memory.write(addr, this.registers[rB]);
