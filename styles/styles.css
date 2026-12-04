@@ -579,7 +579,8 @@ input[type="number"][aria-invalid="true"] {
 }
 
 .flag-label {
-    font-size: 12px;
+    font-size: 14px;
+    font-weight: bold;
     letter-spacing: 1px;
 }
 
