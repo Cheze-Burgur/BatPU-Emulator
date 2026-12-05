@@ -21,6 +21,7 @@ class UI {
         this.lastMemory = new Uint8Array(256);
         this.lastStackSize = null;
         this.lastStackTop = null;
+        this.lastStackContents = null;
         this.textDisplayValue = "";
         this.numDisplayValue = "";
         this.pixelState = new Uint8Array(32 * 32);
@@ -45,7 +46,27 @@ class UI {
         this.memoryDisplay = document.getElementById("data-memory-display");
         this.stackSize = document.getElementById("stack-size");
         this.stackTop = document.getElementById("stack-top");
+        this.stackContents = document.getElementById("stack-contents");
+        this.stackPopover = document.getElementById("stack-contents-popover");
         this.pixelGrid = document.getElementById("pixel-grid");
+
+        this.stackPopover.addEventListener("beforetoggle", event => {
+            if (event.newState === "open") this.positionStackPopover();
+        });
+        const updateOpenPopoverPosition = () => {
+            if (this.stackPopover.matches(":popover-open")) {
+                this.positionStackPopover();
+            }
+        };
+        window.addEventListener("resize", updateOpenPopoverPosition);
+        window.addEventListener("scroll", updateOpenPopoverPosition, true);
+        document.addEventListener("keydown", event => {
+            if (event.key !== "Escape" || !this.stackPopover.matches(":popover-open")) return;
+            event.preventDefault();
+            event.stopPropagation();
+            this.stackPopover.hidePopover();
+            this.stackTop.focus();
+        }, true);
 
     }
 
@@ -164,13 +185,11 @@ class UI {
     updateStack(force = false) {
 
         const size = this.cpu.stack.length;
-        const addr = size > 0 ? this.cpu.stack[size - 1] : null;
+        const addresses = [...this.cpu.stack].reverse();
+        const addr = addresses.length > 0 ? addresses[0] : null;
         const placeholder = this.displayMode === "hex" ? "---" : "----------";
-        const topText = addr !== null
-            ? (this.displayMode === "hex"
-                ? formatHex(addr)
-                : addr.toString(2).padStart(8, "0").toUpperCase())
-            : placeholder;
+        const topText = addr !== null ? this.formatStackAddress(addr) : placeholder;
+        const contentsText = addresses.map(address => this.formatStackAddress(address)).join(",");
 
         if (force || this.lastStackSize !== size) {
             this.stackSize.querySelector(".stack-value").textContent = size;
@@ -181,6 +200,43 @@ class UI {
             this.stackTop.querySelector(".stack-value").textContent = topText;
             this.lastStackTop = topText;
         }
+
+        if (force || this.lastStackContents !== contentsText) {
+            this.stackContents.textContent = "";
+            if (addresses.length === 0) {
+                const emptyItem = document.createElement("li");
+                emptyItem.className = "stack-content-empty";
+                emptyItem.textContent = "Stack is empty";
+                this.stackContents.appendChild(emptyItem);
+            } else {
+                addresses.forEach((address, index) => {
+                    const item = document.createElement("li");
+                    const position = document.createElement("span");
+                    const value = document.createElement("code");
+
+                    position.className = "stack-content-position";
+                    position.textContent = String(index);
+                    value.textContent = this.formatStackAddress(address);
+                    item.append(position, value);
+                    this.stackContents.appendChild(item);
+                });
+            }
+            this.lastStackContents = contentsText;
+        }
+
+    }
+
+    formatStackAddress(address) {
+        return this.displayMode === "hex"
+            ? formatHex(address)
+            : address.toString(2).padStart(8, "0").toUpperCase();
+    }
+
+    positionStackPopover() {
+        const triggerRect = this.stackTop.getBoundingClientRect();
+        this.stackPopover.style.left = `${triggerRect.left}px`;
+        this.stackPopover.style.top = `${triggerRect.bottom + 5}px`;
+        this.stackPopover.style.width = `${triggerRect.width}px`;
     }
 
     updateRegisters(force = false) {

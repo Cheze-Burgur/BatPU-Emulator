@@ -206,10 +206,20 @@
                                 <div class="stack-value">0</div>
                             </div>
 
-                            <div class="stack-box" id="stack-top">
-                                <div class="stack-label">Top of Stack:</div>
-                                <div class="stack-value">----------</div>
+                            <button type="button" class="stack-box" id="stack-top"
+                                popovertarget="stack-contents-popover">
+                                <span class="stack-label">Top of Stack:</span>
+                                <span class="stack-value">----------</span>
+                            </button>
+                        </div>
+                        <div id="stack-contents-popover" class="stack-popover" popover="auto" role="region"
+                            aria-labelledby="stack-contents-title">
+                            <div id="stack-contents-title" class="stack-popover-title">
+                                Stack contents
                             </div>
+                            <ol id="stack-contents" class="stack-contents">
+                                <li class="stack-content-empty">Stack is empty</li>
+                            </ol>
                         </div>
                     </div>
                 </div>
