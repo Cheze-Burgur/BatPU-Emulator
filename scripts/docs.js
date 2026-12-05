@@ -2315,5 +2315,26 @@ const Changelog = [
             { text: "Improved the way syntax highlighting is applied" },
             { text: "Removed some unnecessary duplicate definitions" },
         ]
+    },
+    {
+        version: "1.13.2",
+        tags: ["BUGFIXING", "UI & STYLING"],
+        date: "December 5, 2026",
+        entries: [
+            { text: "Finished implementing the I/O Symbols from Matt's assembler" },
+            { text: "Made some of the important ui elements have hover effects" },
+            {
+                text: "Added a popover element to the stack display that shows the contents of the stack",
+                children: [
+                    { text: "Toggles when the panel displaying the top of the stack is clicked" },
+                    {
+                        text: [
+                            { text: "Lists the stack entries from top to bottom, with each entry labeled by its index in " },
+                            { text: "cpu.stack", style: "code" },
+                        ]
+                    }
+                ]
+            }
+        ]
     }
 ];
