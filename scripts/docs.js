@@ -1231,6 +1231,20 @@ const Help = {
                         {
                             type: "paragraph",
                             content: [
+                                { text: "Definitions and labels", style: "strong" },
+                                { text: " let you give names to values and instruction addresses. For example, you can write " },
+                                { text: "define NAME VALUE", style: "code" },
+                                { text: " to define a numeric value, then use " },
+                                { text: "NAME", style: "code" },
+                                { text: " as an operand. A label starts with a period, such as " },
+                                { text: ".loop", style: "code" },
+                                { text: "; use it as a jump or branch address. Labels can be placed on their own line or before an instruction, and can be referenced before they are declared." }
+                            ]
+                        },
+
+                        {
+                            type: "paragraph",
+                            content: [
                                 { text: "Once you have written your program, you can click the " },
                                 { text: "Run", style: "strong" },
                                 { text: " button to assemble and execute it, or click the " },
@@ -2335,6 +2349,15 @@ const Changelog = [
                     }
                 ]
             }
+        ]
+    },
+    {
+        version: "1.13.3",
+        tags: ["BUGFIXING", "QUALITY OF LIFE"],
+        date: "December 6, 2026",
+        entries: [
+            { text: "Continueing with the parity changes, labels and definitions have been added to the assembler (check help menu for usage)" },
+            { text: "Minor refactor to the way the assembler handles instruction detection and parsing" }
         ]
     }
 ];

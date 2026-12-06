@@ -25,6 +25,7 @@ import { DocumentationManager, Documentation, DiagramComponents, Presets } from 
 import {
     matchesKeyBinding,
     updateEditorGutter,
+    getDefinedSymbols,
     highlightAssembly,
     escapeHtml,
     updateSpeedText,
@@ -285,10 +286,13 @@ function applyEditorHighlighting() {
     const executedLine = cpu.lastExecutedLine;
     const syntaxHighlighting = settings.get("syntaxHighlighting");
     const highlightCurrentLine = settings.get("highlightCurrentLine");
+    const definedSymbols = syntaxHighlighting
+        ? getDefinedSymbols(codeEditor.value)
+        : undefined;
 
     editorHighlight.innerHTML = codeEditor.value.split("\n").map((line, index) => {
         const content = syntaxHighlighting
-            ? highlightAssembly(line).replace(/\n$/, "")
+            ? highlightAssembly(line, definedSymbols).replace(/\n$/, "")
             : escapeHtml(line);
         const currentClass = highlightCurrentLine && index + 1 === executedLine
             ? " editor-highlight-line-current"

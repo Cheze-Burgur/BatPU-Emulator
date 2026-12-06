@@ -132,6 +132,9 @@ export default class Assembler {
     static assembleWithDiagnostics(source) {
         const program = [];
         const problems = [];
+        const symbols = new Map();
+        const instructionLines = [];
+        let programCounter = 0;
 
         source
             .split("\n")
@@ -140,41 +143,119 @@ export default class Assembler {
 
                 if (!lineText) return;
 
-                const instruction = this.decodeInstruction(lineText, index + 1);
-                let instructionsToValidate = [instruction]
+                const parts =
+                    lineText.match(/"(?:[^"]*)"|'(?:[^']*)'|\S+/g) ?? [];
+                const firstWord = parts[0].toLowerCase();
 
-                // Expand pseudos
-                if (Object.hasOwn(PSEUDOINSTRUCTIONS, instruction.op)) {
-                    const pseudoProblems = this.validatePseudoinstruction(instruction);
-                    problems.push(...pseudoProblems);
-                    if (pseudoProblems.some(problem => problem.type === "error")) return;
-
-                    const pseudo = PSEUDOINSTRUCTIONS[instruction.op];
-                    const expanded = pseudo.expand(instruction.args);
-
-                    instructionsToValidate = [
-                        new Instruction(
-                            expanded[0],
-                            expanded.slice(1),
-                            instruction.line
-                        )
-                    ];
-                }
-
-                // Validate real instructions
-                for (const expandedInstruction of instructionsToValidate) {
-                    const lineProblems =
-                        this.validateInstruction(expandedInstruction);
-
-                    problems.push(...lineProblems);
-
-                    if (lineProblems.some(problem => problem.type === "error")) {
-                        continue;
+                if (firstWord === "define") {
+                    if (parts.length !== 3) {
+                        problems.push({
+                            type: "error",
+                            message: "DEFINE requires a name and a numeric value",
+                            line: index + 1
+                        });
+                        return;
                     }
 
-                    program.push(expandedInstruction);
+                    const name = parts[1].toLowerCase();
+                    const value = this.parseImmediate(parts[2]);
+                    if (
+                        !/^[a-z_][a-z0-9_]*$/i.test(parts[1]) ||
+                        !Number.isInteger(value)
+                    ) {
+                        problems.push({
+                            type: "error",
+                            message: "DEFINE requires a valid name and an integer value",
+                            line: index + 1
+                        });
+                        return;
+                    }
+
+                    if (symbols.has(name)) {
+                        problems.push({
+                            type: "error",
+                            message: `Duplicate definition "${parts[1]}"`,
+                            line: index + 1
+                        });
+                        return;
+                    }
+
+                    symbols.set(name, value);
+                    return;
                 }
+
+                let instructionParts = parts;
+                if (firstWord.startsWith(".")) {
+                    if (!/^\.[a-z_][a-z0-9_]*$/i.test(parts[0])) {
+                        problems.push({
+                            type: "error",
+                            message: `Invalid label "${parts[0]}"`,
+                            line: index + 1
+                        });
+                        return;
+                    }
+
+                    const name = parts[0].toLowerCase();
+                    if (symbols.has(name)) {
+                        problems.push({
+                            type: "error",
+                            message: `Duplicate label "${parts[0]}"`,
+                            line: index + 1
+                        });
+                        return;
+                    }
+
+                    symbols.set(name, programCounter);
+                    instructionParts = parts.slice(1);
+                    if (instructionParts.length === 0) return;
+                }
+
+                instructionLines.push({
+                    text: instructionParts.join(" "),
+                    line: index + 1
+                });
+                programCounter++;
             });
+
+        for (const { text, line } of instructionLines) {
+            const instruction = this.resolveSymbolArguments(
+                this.decodeInstruction(text, line),
+                symbols
+            );
+            let instructionsToValidate = [instruction];
+
+            // Expand pseudos
+            if (Object.hasOwn(PSEUDOINSTRUCTIONS, instruction.op)) {
+                const pseudoProblems = this.validatePseudoinstruction(instruction);
+                problems.push(...pseudoProblems);
+                if (pseudoProblems.some(problem => problem.type === "error")) continue;
+
+                const pseudo = PSEUDOINSTRUCTIONS[instruction.op];
+                const expanded = pseudo.expand(instruction.args);
+
+                instructionsToValidate = [
+                    new Instruction(
+                        expanded[0],
+                        expanded.slice(1),
+                        instruction.line
+                    )
+                ];
+            }
+
+            // Validate real instructions
+            for (const expandedInstruction of instructionsToValidate) {
+                const lineProblems =
+                    this.validateInstruction(expandedInstruction);
+
+                problems.push(...lineProblems);
+
+                if (lineProblems.some(problem => problem.type === "error")) {
+                    continue;
+                }
+
+                program.push(expandedInstruction);
+            }
+        }
 
         const hasAssemblyErrors = problems.some(problem => problem.type === "error");
 
@@ -183,6 +264,65 @@ export default class Assembler {
         }
 
         return { program, problems };
+    }
+
+    static resolveSymbolArguments(instruction, symbols) {
+        const registerIndices = new Set();
+        const immediateIndices = new Set();
+        let conditionIndex = -1;
+
+        if (Object.hasOwn(PSEUDOINSTRUCTIONS, instruction.op)) {
+            PSEUDOINSTRUCTIONS[instruction.op].registers.forEach(index =>
+                registerIndices.add(index)
+            );
+        } else {
+            switch (instruction.op) {
+                case "ADD":
+                case "SUB":
+                case "NOR":
+                case "AND":
+                case "XOR":
+                    [0, 1, 2].forEach(index => registerIndices.add(index));
+                    break;
+                case "RSH":
+                    [0, 1].forEach(index => registerIndices.add(index));
+                    break;
+                case "LDI":
+                case "ADI":
+                    registerIndices.add(0);
+                    immediateIndices.add(1);
+                    break;
+                case "JMP":
+                case "CAL":
+                    immediateIndices.add(0);
+                    break;
+                case "BRH":
+                    conditionIndex = 0;
+                    immediateIndices.add(1);
+                    break;
+                case "LOD":
+                case "STR":
+                    registerIndices.add(0);
+                    registerIndices.add(1);
+                    immediateIndices.add(2);
+                    break;
+            }
+        }
+
+        const args = instruction.args.map((argument, index) => {
+            const name = argument.toLowerCase();
+            if (!symbols.has(name)) return argument;
+
+            const value = symbols.get(name);
+            if (registerIndices.has(index)) return `r${value}`;
+            if (index === conditionIndex) {
+                return ["Z", "!Z", "C", "!C"][value] ?? String(value);
+            }
+            if (immediateIndices.has(index)) return String(value);
+            return argument;
+        });
+
+        return new Instruction(instruction.op, args, instruction.line);
     }
 
     static decodeInstruction(line, lineNumber) {

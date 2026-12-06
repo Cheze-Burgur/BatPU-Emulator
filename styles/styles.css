@@ -1057,6 +1057,16 @@ input.cell-value-editor[aria-invalid="true"]:focus {
     font-weight: 700;
 }
 
+.syntax-definition {
+    color: var(--syntax-number);
+    font-weight: 700;
+}
+
+.syntax-label {
+    color: var(--accent-red);
+    font-weight: 700;
+}
+
 .syntax-register {
     color: var(--syntax-register);
 }

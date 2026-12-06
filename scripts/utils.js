@@ -97,10 +97,24 @@ function escapeHtml(value) {
     }[character]));
 }
 
-function highlightAssembly(source) {
+function getDefinedSymbols(source) {
+    const symbols = new Set();
+
+    source.split("\n").forEach(line => {
+        const commentStart = line.search(/[;#]|\/\//);
+        const code = commentStart === -1 ? line : line.slice(0, commentStart);
+        const definitionMatch = code.match(/^\s*define\s+([a-z_][a-z0-9_]*)\b/i);
+
+        if (definitionMatch) symbols.add(definitionMatch[1].toLowerCase());
+    });
+
+    return symbols;
+}
+
+function highlightAssembly(source, definedSymbols = getDefinedSymbols(source)) {
     const opcodes = new Set([
         "NOP", "HLT", "ADD", "SUB", "NOR", "AND", "XOR", "RSH",
-        "LDI", "ADI", "JMP", "BRH", "CAL", "RET", "LOD", "STR"
+        "LDI", "ADI", "JMP", "BRH", "CAL", "RET", "LOD", "STR", "DEFINE"
     ]);
     const pseudos = new Set([
         "CMP", "MOV", "LSH", "INC", "DEC", "NOT", "NEG"
@@ -110,9 +124,13 @@ function highlightAssembly(source) {
         const commentStart = line.search(/[;#]|\/\//);
         const code = commentStart === -1 ? line : line.slice(0, commentStart);
         const comment = commentStart === -1 ? "" : line.slice(commentStart);
+        const definitionMatch = code.match(/^\s*define\s+([a-z_][a-z0-9_]*)\b/i);
+        const definitionNameIndex = definitionMatch
+            ? definitionMatch[0].lastIndexOf(definitionMatch[1])
+            : -1;
 
         const tokenRegex =
-            /(['"])([\s\S]*?)\1|0b[01]+|0x[\da-f]+|-?\d+|r(?:1[0-5]|[0-9])\b|[a-z_][a-z0-9_]*\b/gi;
+            /(['"])([\s\S]*?)\1|\.[a-z_][a-z0-9_]*\b|0b[01]+|0x[\da-f]+|-?\d+|r(?:1[0-5]|[0-9])\b|[a-z_][a-z0-9_]*\b/gi;
 
         let highlighted = "";
         let lastIndex = 0;
@@ -125,7 +143,11 @@ function highlightAssembly(source) {
 
             let className;
 
-            if (/^(['"])/.test(token)) {
+            if (index === definitionNameIndex || definedSymbols.has(token.toLowerCase())) {
+                className = "syntax-definition";
+            } else if (token.startsWith(".")) {
+                className = "syntax-label";
+            } else if (/^(['"])/.test(token)) {
                 className = "syntax-character";
             } else if (/^r(?:1[0-5]|[0-9])$/i.test(token)) {
                 className = "syntax-register";
@@ -192,6 +214,7 @@ export {
     getSpeedDelay,
     updateSpeedText,
     updateEditorGutter,
+    getDefinedSymbols,
     highlightAssembly,
     showToast,
     keyEventToBinding,
