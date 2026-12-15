@@ -151,8 +151,10 @@ Several example programs are included and can be loaded with a single click.
 Current examples include:
 
 * Hello World
-* DVD Logo
 * Fibonacci Sequence Generator
+* DVD Logo
+* Basic Calculator
+
 
 More example programs will be added as the emulator continues to develop.
 
