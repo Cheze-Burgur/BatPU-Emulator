@@ -1394,7 +1394,7 @@ const Help = {
                                 { text: "Zero", style: "strong" },
                                 { text: " and " },
                                 { text: "Carry", style: "strong" },
-                                { text: ". The Zero flag is true if the result of the last calculation was equal to 0, while the Carry flag is true if the last calculation resulted in an overflow. These conditions can also be inverted, bringing the total number of conditions up to four: Zero, Not Zero, Carry, and Not Carry." }
+                                { text: ". The Zero flag is true if the result of the last calculation was equal to 0. Carry is set when addition overflows or subtraction completes without a borrow. These conditions can also be inverted, bringing the total number of conditions up to four: Zero, Not Zero, Carry, and Not Carry." }
                             ]
                         },
 
@@ -1462,7 +1462,7 @@ const Help = {
                                         { text: "  " },
                                         { text: ">=", style: "code" }
                                     ],
-                                    [{ text: "Branches when the Carry flag is set (result overflowed)." }]
+                                    [{ text: "Branches when Carry is set (addition overflowed or subtraction did not borrow)." }]
                                 ],
 
                                 [
@@ -1482,7 +1482,7 @@ const Help = {
                                         { text: "  " },
                                         { text: "<", style: "code" }
                                     ],
-                                    [{ text: "Branches when the Carry flag is not set. (result didn't overflow)" }]
+                                    [{ text: "Branches when Carry is clear (addition did not overflow or subtraction borrowed)." }]
                                 ]
                             ]
                         },

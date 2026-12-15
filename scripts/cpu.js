@@ -140,7 +140,7 @@ export default class CPU {
         const rB = this.parseRegister(args[1]);
         const rC = this.parseRegister(args[2]);
         const val = this.registers[rA] - this.registers[rB];
-        this.flags.C = val < 0 ? 1 : 0;
+        this.flags.C = val >= 0 ? 1 : 0;
         this.writeRegister(rC, val);
         this.setFlags(val);
 
@@ -206,9 +206,9 @@ export default class CPU {
 
         const rA = this.parseRegister(args[0]);
         const val = Assembler.parseValue(args[1]);
-        const res = this.registers[rA] + val;
+        const res = this.registers[rA] + (val & 0xff);
         this.flags.C = res > 255 ? 1 : 0;
-        this.writeRegister(rA, res & 0xff);
+        this.writeRegister(rA, res);
         this.setFlags(res);
 
     }

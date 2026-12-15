@@ -311,7 +311,13 @@ export default class Assembler {
 
         const args = instruction.args.map((argument, index) => {
             const name = argument.toLowerCase();
-            if (!symbols.has(name)) return argument;
+            if (!symbols.has(name)) {
+                if (index === conditionIndex && this.isBranchCondition(argument)) {
+                    return ["Z", "!Z", "C", "!C"][BRANCH_CONDITIONS[argument.toUpperCase()]];
+                }
+
+                return argument;
+            }
 
             const value = symbols.get(name);
             if (registerIndices.has(index)) return `r${value}`;
