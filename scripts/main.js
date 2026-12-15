@@ -3,6 +3,7 @@ import Assembler from "./assembler.js";
 import Memory from "./memory.js";
 import SaveManager from "./saveManager.js";
 import SettingsManager from "./settingsManager.js";
+import PresetManager from "./presetManager.js";
 
 import {
     ScreenDevice,
@@ -20,7 +21,7 @@ import {
     DiagramModal
 } from "./ui.js";
 
-import { DocumentationManager, Documentation, DiagramComponents, Presets } from "./docs.js";
+import { DocumentationManager, Documentation, DiagramComponents } from "./docs.js";
 
 import {
     matchesKeyBinding,
@@ -268,7 +269,8 @@ const problems = new ProblemsPanel(
 const modal = new Modal();
 const settings = new SettingsManager(modal);
 const diagramModal = new DiagramModal(DiagramComponents, settings);
-const docs = new DocumentationManager(modal, Documentation, diagramModal);
+const presetManager = new PresetManager();
+const docs = new DocumentationManager(modal, Documentation, diagramModal, presetManager);
 const memory = new Memory();
 const cpu = new CPU(memory, problems);
 const screen = new ScreenDevice(memory, pixelGrid);
@@ -331,29 +333,37 @@ function resetRuntimeState() {
 }
 
 async function loadPreset(name) {
-    const preset = Presets[name];
+    try {
+        const presets = await presetManager.getAll();
+        const preset = presets[name];
 
-    if (!preset) return;
+        if (!preset) {
+            throw new Error(`Preset "${name}" not found`);
+        }
 
-    const result = await Swal.fire({
-        title: `Load "${preset.title}"?`,
-        text: "This will overwrite your current program.",
-        icon: "warning",
-        showCancelButton: true,
-        confirmButtonText: "Load",
-        cancelButtonText: "Cancel",
-        buttonsStyling: false,
-        allowOutsideClick: false,
-        allowEscapeKey: false,
-    });
+        const result = await Swal.fire({
+            title: `Load "${preset.title}"?`,
+            text: "This will overwrite your current program.",
+            icon: "warning",
+            showCancelButton: true,
+            confirmButtonText: "Load",
+            cancelButtonText: "Cancel",
+            buttonsStyling: false,
+            allowOutsideClick: false,
+            allowEscapeKey: false,
+        });
 
-    if (!result.isConfirmed) return;
+        if (!result.isConfirmed) return;
 
-    codeEditor.value = preset.code;
-    loadProgram();
-    resetRuntimeState();
-    updateEditorGutter(codeEditor.value, codeEditor, editorGutter, editorLineMap, Assembler, breakpoints);
-    modal.close();
+        const source = await presetManager.getAssembly(name);
+        codeEditor.value = source;
+        loadProgram();
+        resetRuntimeState();
+        updateEditorGutter(codeEditor.value, codeEditor, editorGutter, editorLineMap, Assembler, breakpoints);
+        modal.close();
+    } catch (error) {
+        showToast(`Could not load preset: ${error.message}`, "error");
+    }
 }
 
 window.loadPreset = loadPreset;
@@ -391,7 +401,11 @@ const docButtons = {
 };
 
 Object.entries(docButtons).forEach(([page, button]) => {
-    button.addEventListener("click", () => docs.open(page));
+    button.addEventListener("click", () => {
+        docs.open(page).catch(error => {
+            showToast(`Could not open ${page}: ${error.message}`, "error");
+        });
+    });
 });
 
 document.getElementById("settings-button").addEventListener(

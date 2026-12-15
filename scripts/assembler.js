@@ -115,13 +115,7 @@ const IO_SYMBOLS = Object.freeze({
     rng: 254,
     controller_input: 255
 });
-const CHARACTER_LITERALS = Object.freeze({
-    " ": 0,
-    ...Object.fromEntries([..."abcdefghijklmnopqrstuvwxyz"].map((character, index) => [character, index + 1])),
-    ".": 27,
-    "!": 28,
-    "?": 29
-});
+const CHARACTER_LITERALS = Object.freeze({ ...Object.fromEntries([..." abcdefghijklmnopqrstuvwxyz.!?"].map((character, index) => [character, index])) });
 
 export default class Assembler {
 

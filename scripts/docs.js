@@ -1,15 +1,18 @@
+import { escapeHtml } from "./utils.js";
+
 /* ===== Main Documentation object and class ===== */
 export class DocumentationManager {
 
-    constructor(modal, documentation, diagramModal = modal) {
+    constructor(modal, documentation, diagramModal = modal, presetManager) {
 
         this.modal = modal;
         this.documentation = documentation;
         this.diagramModal = diagramModal;
+        this.presetManager = presetManager;
 
     }
 
-    open(page) {
+    async open(page) {
 
         if (page === "diagram") {
             this.diagramModal.openDiagram();
@@ -19,7 +22,10 @@ export class DocumentationManager {
         if (!this.documentation[page]) return;
 
         const documentation = this.documentation[page];
-        this.modal.open(documentation.title, documentation.render());
+        const data = page === "presets"
+            ? await this.presetManager.getAll()
+            : undefined;
+        this.modal.open(documentation.title, documentation.render(data));
 
     }
 
@@ -489,7 +495,7 @@ export const Documentation = {
     presets: {
         title: "Presets",
 
-        render() {
+        render(presets) {
             let html = `
             <div class="doc-page">
                 <div class="doc-header">
@@ -498,25 +504,31 @@ export const Documentation = {
                 </div>
             `;
 
-            for (const [name, preset] of Object.entries(Presets)) {
+            for (const [name, preset] of Object.entries(presets)) {
                 html += `
                     <div class="doc-card">
                         <div class="doc-card-header">
-                            <h2>${preset.title}</h2>
+                            <h2>${escapeHtml(preset.title)}</h2>
                             <button class="doc-badge-button" onclick="loadPreset('${name}')">Load Preset</button>
                         </div>
                         <div class="doc-section">
-                            <h3>By ${preset.author}</h3>
-                            <p>${preset.description}</p>
-                `
+                            <div class="preset-card-content${preset.imageUrl ? "" : " preset-card-content-no-image"}">
+                                <div class="preset-card-details">
+                                    <h3>By ${escapeHtml(preset.author)}</h3>
+                                    <p>${escapeHtml(preset.description)}</p>
+                                </div>
+                `;
 
-                if (preset.imageName) {
+                if (preset.imageUrl) {
                     html += `
-                                <img src="https://raw.githubusercontent.com/Cheze-Burgur/BatPU-Emulator---Web-Port/refs/heads/main/images/presets/${preset.imageName}.png">
-                    `
+                                <div class="preset-card-image">
+                                    <img src="${escapeHtml(preset.imageUrl)}" alt="${escapeHtml(preset.title)} preview" loading="lazy">
+                                </div>
+                    `;
                 }
 
                 html += `
+                            </div>
                         </div>
                     </div>
                 `;
@@ -1512,275 +1524,6 @@ const Help = {
     ]
 };
 
-export const Presets = {
-
-    helloworld: {
-
-        title: "Hello World!",
-
-        author: "MattBatWings",
-
-        description: 'Writes "HELLOWORLD" in the Character Display.',
-
-        imageName: "helloworldimg",
-
-        code: `; Hello World - By MattBatWings
-
-; Clear character buffer
-LDI r15 249
-STR r15 r0
-
-; Write "HELLOWORLD"
-LDI r15 247
-
-LDI r14 8
-STR r15 r14
-LDI r14 5
-STR r15 r14
-LDI r14 12
-STR r15 r14
-LDI r14 12
-STR r15 r14
-LDI r14 15
-STR r15 r14
-LDI r14 23
-STR r15 r14
-LDI r14 15
-STR r15 r14
-LDI r14 18
-STR r15 r14
-LDI r14 12
-STR r15 r14
-LDI r14 4
-STR r15 r14
-
-; Push character buffer
-LDI r15 248
-STR r15 r0
-
-HLT
-`
-
-    },
-
-    dvdlogo: {
-
-        title: "DVD Logo",
-
-        author: "zPippo",
-
-        description: "Displays the clssic bouncing DVD logo on the pixel display.",
-
-        imageName: "dvdlogoimg",
-
-        code: `; DVD LOGO - By zPippo
-
-ldi r15 249
-str r15 r0
-ldi r15 247
-ldi r1 4
-str r15 r1
-ldi r1 22
-str r15 r1
-ldi r1 4
-str r15 r1
-ldi r1 0
-str r15 r1
-str r15 r1
-str r15 r1
-str r15 r1
-str r15 r1
-str r15 r1
-str r15 r1
-ldi r15 248
-str r15 r0
-
-ldi r1 0
-ldi r2 79
-str r1 r2
-adi r1 1
-ldi r2 201
-str r1 r2
-adi r1 1
-ldi r2 230
-str r1 r2
-adi r1 1
-ldi r2 224
-str r1 r2
-adi r1 1
-ldi r2 231
-str r1 r2
-adi r1 1
-ldi r2 168
-str r1 r2
-adi r1 1
-ldi r2 231
-str r1 r2
-adi r1 1
-ldi r2 224
-str r1 r2
-adi r1 1
-ldi r2 239
-str r1 r2
-adi r1 1
-ldi r2 105
-str r1 r2
-adi r1 1
-ldi r2 70
-str r1 r2
-adi r1 1
-
-ldi r1 0 ; X position
-ldi r2 0 ; Y position
-ldi r3 1 ; X velocity
-ldi r4 1 ; Y velocity
-
-ldi r11 246
-ldi r12 240
-ldi r13 241
-ldi r14 242
-ldi r15 245
-
-;.loop
-str r11 r0
-cal 68 ; .draw_logo
-str r15 r0
-cal 90 ; .movement
-cal 93 ; .collision
-
-jmp 62 ; .loop
-
-
-; .draw_logo
-ldi r8 0
-ldi r9 11
-ldi r10 1
-    ; .next_byte
-    lod r8 r7
-    ldi r6 8
-    add r8 r1 r8
-    str r12 r8
-    sub r8 r1 r8
-    ; .next_pixel
-        adi r6 255
-		
-        and r7 r10 r0
-        brh Z 83; .skip_pixel
-        add r6 r2 r6
-        str r13 r6
-        sub r6 r2 r6
-        str r14 r0
-        ; .skip_pixel
-        rsh r7 r7
-
-        add r6 r0 r6
-        brh !Z 76; .next_pixel
-
-    adi r8 1
-    sub r8 r9 r0
-    brh !Z 71; .next_byte
-
-ret
-
-
-; .movement
-add r1 r3 r1
-add r2 r4 r2
-ret
-
-; .collision
-ldi r5 21
-ldi r6 24
-sub r1 r5 r0
-brh Z 104; .invert_x
-sub r1 r0 r0
-brh Z 104; .invert_x
-; .y_check
-sub r2 r6 r0
-brh Z 106; .invert_y
-sub r2 r0 r0
-brh Z 106; .invert_y
-ret
-
-; .invert_x
-sub r0 r3 r3
-jmp 99; .y_check
-
-; .invert_y
-sub r0 r4 r4
-ret
-`
-
-    },
-
-    fibonacci: {
-
-        title: "Fibonacci Sequence",
-
-        author: "Cheze",
-
-        description: "Calculates the fibonacci sequence",
-
-        code: `// Fibonacci sequence - By Cheze
-
-LDI r1 247
-LDI r2 6
-STR r1 r2
-LDI r2 9
-STR r1 r2
-LDI r2 2
-STR r1 r2
-LDI r2 15
-STR r1 r2
-LDI r2 14
-STR r1 r2
-LDI r2 1
-STR r1 r2
-LDI r2 3
-STR r1 r2
-LDI r2 3
-STR r1 r2
-LDI r2 9
-STR r1 r2
-LDI r1 248
-STR r1 r0
-
-LDI r1 0 // A
-LDI r2 1 // B
-LDI r3 0 // Next
-LDI r4 12 // Counter
-LDI r5 250 // Display Pointer
-LDI r6 1 // Memory Pointer
-
-// loop
-    // Next = A + B
-    ADD r1 r2 r3
-
-    // A = B
-    ADD r2 r0 r1
-
-    // B = Next
-    ADD r3 r0 r2
-
-    // Update Display and Store Value
-    STR r5 r3
-    STR r6 r1
-
-    // Update Counters
-    ADI r6 1
-    ADI r4 255
-    BRH !Z 27
-
-// Store final value
-STR r6 r3
-
-HLT
-`
-
-    }
-
-}
-
 const About = {
     title: "About",
     description: "A web-based CPU emulator for learning assembly, CPU architecture, and low-level programming.",
@@ -2358,6 +2101,34 @@ const Changelog = [
         entries: [
             { text: "Continueing with the parity changes, labels and definitions have been added to the assembler (check help menu for usage)" },
             { text: "Minor refactor to the way the assembler handles instruction detection and parsing" }
+        ]
+    },
+    {
+        version: "1.14.0",
+        tags: ["NEW FEATURES", "BUGFIXING"],
+        date: "December 14, 2026",
+        entries: [
+            {
+                text: "Completely overhauled presets, making it much easier for me (and anyone else for that matter; check the contributions page in the project repo ツ) to add new ones.",
+                children: [
+                    { text: "Presets now have their own dedicated folder and manager, which handles loading them and their metadata." },
+                    {
+                        text: [
+                            { text: "Presets are now defined by a " },
+                            { text: "program.asm", style: "code" },
+                            { text: " and " },
+                            { text: "preset.json", style: "code" },
+                            { text: " file. I've separated the definition and metadata into two files for each preset to make management easier." }
+                        ]
+                    },
+                    { text: "Error management for invalid presets has been improved" },
+                    { text: "All current presets have been updated to use the recently implemented loops and definitions" },
+                    { text: "New preset: Calculator by VIBaJ" },
+                    { text: "Changed the layout of each preset card, hopefully making it look a little better" }
+                ]
+            },
+            { text: "Fixed some bugs with the assembler and ADI/SUB instructions" },
+            { text: "Simplified character literal definintion" }
         ]
     }
 ];

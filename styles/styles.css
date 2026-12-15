@@ -41,13 +41,6 @@ button:active {
     box-shadow: var(--button-active-shadow), var(--button-active-inner-shadow);
 }
 
-img {
-    width: 250px;
-    height: auto;
-    border-radius: var(--radius-md);
-    border: 2px solid var(--border-strong);
-}
-
 a {
     color: var(--link-text);
     text-decoration: none;
@@ -1995,6 +1988,43 @@ input.cell-value-editor[aria-invalid="true"]:focus {
     margin: 2px 0;
 }
 
+.preset-card-content {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(180px, 240px);
+    align-items: start;
+    gap: 18px;
+}
+
+.preset-card-content-no-image {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.preset-card-details {
+    min-width: 0;
+}
+
+.preset-card-image {
+    width: 100%;
+    min-width: 0;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    box-shadow: inset 0 0 10px var(--panel-shadow-small);
+}
+
+.preset-card-image img {
+    width: 100%;
+    height: auto;
+    display: block;
+    object-fit: unset;
+    border: 0;
+    border-radius: calc(var(--radius-md) - 2px);
+}
+
 .doc-code {
     margin: 0;
 }
@@ -2231,6 +2261,15 @@ input.cell-value-editor[aria-invalid="true"]:focus {
 }
 
 @media (max-width: 700px) {
+    .preset-card-content {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .preset-card-image {
+        max-width: 320px;
+        justify-self: start;
+    }
+
     .cpu-diagram-layout {
         display: flex;
         flex-direction: column;
