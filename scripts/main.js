@@ -52,9 +52,13 @@ class Machine {
         this.measuredSpeedHz = Number(speedSlider.value);
         this.intervalMode = "timer";
         this.accumulator = 0;
+        this.maxStepsPerFrame = 500;
+        this.maxFrameElapsed = 100;
 
-        this.history = [];
         this.historyLimit = 5000;
+        this.history = new Array(this.historyLimit);
+        this.historyStart = 0;
+        this.historyLength = 0;
         this.stepBackButton = document.getElementById("step-back");
 
     }
@@ -124,29 +128,40 @@ class Machine {
     }
 
     recordHistory() {
-        this.history.push(this.captureState());
+        const state = this.captureState();
 
-        if (this.history.length > this.historyLimit) {
-            this.history.shift();
+        if (this.historyLength < this.historyLimit) {
+            const index = (this.historyStart + this.historyLength) % this.historyLimit;
+            this.history[index] = state;
+            this.historyLength++;
+        } else {
+            this.history[this.historyStart] = state;
+            this.historyStart = (this.historyStart + 1) % this.historyLimit;
         }
 
-        this.stepBackButton.disabled = this.history.length === 0;
+        this.stepBackButton.disabled = this.historyLength === 0;
     }
 
     clearHistory() {
-        this.history = [];
+        this.history = new Array(this.historyLimit);
+        this.historyStart = 0;
+        this.historyLength = 0;
         this.stepBackButton.disabled = true;
     }
 
     stepBack() {
 
-        if (this.history.length === 0) return;
+        if (this.historyLength === 0) return;
 
         this.stop();
-        const previousState = this.history.pop();
+        const index = (this.historyStart + this.historyLength - 1) % this.historyLimit;
+        const previousState = this.history[index];
+        this.history[index] = undefined;
+        this.historyLength--;
+        if (this.historyLength === 0) this.historyStart = 0;
         this.restoreState(previousState);
-        this.stepBackButton.disabled = this.history.length === 0;
-        applyEditorHighlighting();
+        this.stepBackButton.disabled = this.historyLength === 0;
+        updateCurrentLineHighlight();
 
     }
 
@@ -186,23 +201,40 @@ class Machine {
                 return;
             }
 
-            const elapsed = now - this.lastFrame;
+            const elapsed = Math.min(
+                Math.max(0, now - this.lastFrame),
+                this.maxFrameElapsed
+            );
             this.lastFrame = now;
 
             const targetHz = Number(speedSlider.value);
 
-            this.accumulator += elapsed * targetHz / 1000;
+            // Background tabs can keep firing throttled frames; bound queued catch-up work too.
+            this.accumulator = Math.min(
+                this.accumulator + elapsed * targetHz / 1000,
+                this.maxStepsPerFrame
+            );
 
-            while (this.accumulator >= 1 && this.cpu.running) {
+            let steps = 0;
+            while (
+                this.accumulator >= 1 &&
+                this.cpu.running &&
+                steps < this.maxStepsPerFrame
+            ) {
                 this.tick();
                 this.accumulator--;
+                steps++;
             }
 
-            applyEditorHighlighting();
+            updateCurrentLineHighlight();
             this.ui.render();
             this.updateSpeedDisplay();
 
-            this.animationFrameId = requestAnimationFrame(loop);
+            if (this.cpu.running) {
+                this.animationFrameId = requestAnimationFrame(loop);
+            } else {
+                this.animationFrameId = null;
+            }
         };
 
         this.animationFrameId = requestAnimationFrame(loop);
@@ -285,24 +317,45 @@ const machine = new Machine(cpu, memory, ui, breakpoints);
 const saveManager = new SaveManager(codeEditor, problems, cpu, machine, loadProgram, settings);
 
 function applyEditorHighlighting() {
-    const executedLine = cpu.lastExecutedLine;
     const syntaxHighlighting = settings.get("syntaxHighlighting");
-    const highlightCurrentLine = settings.get("highlightCurrentLine");
     const definedSymbols = syntaxHighlighting
         ? getDefinedSymbols(codeEditor.value)
         : undefined;
 
-    editorHighlight.innerHTML = codeEditor.value.split("\n").map((line, index) => {
+    editorHighlight.innerHTML = codeEditor.value.split("\n").map(line => {
         const content = syntaxHighlighting
             ? highlightAssembly(line, definedSymbols).replace(/\n$/, "")
             : escapeHtml(line);
-        const currentClass = highlightCurrentLine && index + 1 === executedLine
-            ? " editor-highlight-line-current"
-            : "";
-        return `<span class="editor-highlight-line${currentClass}">${content}</span>`;
+        return `<span class="editor-highlight-line">${content}</span>`;
     }).join("");
 
+    highlightedExecutionLine = null;
+    updateCurrentLineHighlight();
     editorGutter.classList.toggle("hide-line-numbers", !settings.get("showLineNumbers"));
+}
+
+let highlightedExecutionLine = null;
+
+function updateCurrentLineHighlight() {
+    const currentLine = settings.get("highlightCurrentLine") &&
+        Number.isInteger(cpu.lastExecutedLine) &&
+        cpu.lastExecutedLine > 0
+        ? cpu.lastExecutedLine
+        : null;
+
+    if (highlightedExecutionLine === currentLine) return;
+
+    if (highlightedExecutionLine !== null) {
+        editorHighlight.children[highlightedExecutionLine - 1]
+            ?.classList.remove("editor-highlight-line-current");
+    }
+
+    highlightedExecutionLine = currentLine;
+
+    if (currentLine !== null) {
+        editorHighlight.children[currentLine - 1]
+            ?.classList.add("editor-highlight-line-current");
+    }
 }
 
 function loadProgram() {
@@ -436,7 +489,7 @@ document.getElementById("line-step").onclick = () => {
     if (cpu.program.length === 0) loadProgram();
     if (problems.items.length > 0) return;
     machine.tick(true);
-    applyEditorHighlighting();
+    updateCurrentLineHighlight();
     ui.render(true);
 };
 
@@ -494,6 +547,11 @@ window.addEventListener("keydown", event => {
     if (matchesKeyBinding(event, keybindings.step)) {
         event.preventDefault();
         document.getElementById("line-step").click();
+    }
+
+    if (matchesKeyBinding(event, keybindings.stepBack)) {
+        event.preventDefault();
+        document.getElementById("step-back").click();
     }
 
     if (matchesKeyBinding(event, keybindings.reset)) {

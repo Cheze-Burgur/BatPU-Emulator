@@ -4,6 +4,40 @@ import {
 } from "./utils.js";
 import { CharacterDevice, NumberDevice } from "./devices.js";
 
+let canvas2SvgPromise = null;
+
+function loadCanvas2Svg() {
+    if (typeof window.C2S === "function") return Promise.resolve();
+    if (canvas2SvgPromise) return canvas2SvgPromise;
+
+    const script = document.createElement("script");
+    script.src = "https://cdn.jsdelivr.net/npm/canvas2svg@1.0.16/canvas2svg.js";
+    script.async = true;
+
+    canvas2SvgPromise = new Promise((resolve, reject) => {
+        script.addEventListener("load", () => {
+            if (typeof window.C2S === "function") {
+                resolve();
+                return;
+            }
+
+            script.remove();
+            canvas2SvgPromise = null;
+            reject(new Error("Canvas2SVG loaded without exposing its renderer."));
+        }, { once: true });
+
+        script.addEventListener("error", () => {
+            script.remove();
+            canvas2SvgPromise = null;
+            reject(new Error("Could not load Canvas2SVG."));
+        }, { once: true });
+
+        document.head.appendChild(script);
+    });
+
+    return canvas2SvgPromise;
+}
+
 class UI {
 
     constructor(cpu, memory, screenDevice, textDisplay, numDisplay) {
@@ -890,17 +924,23 @@ class DiagramModal extends Modal {
         const error = this.body.querySelector("#cpu-diagram-error");
         error.hidden = true;
 
-        if (this.renderer === "svg") {
-            if (typeof window.C2S !== "function") {
-                error.textContent =
-                    "The CPU diagram could not be rendered because the Canvas2SVG library is unavailable. You can render the diagram using the Canvas renderer in the settings.";
-                error.hidden = false;
-                this.svg.setAttribute("hidden", "");
-                this.canvas.setAttribute("hidden", "");
-                console.error("C2S (Canvas2SVG) library is not loaded. Cannot render the CPU diagram.");
-                return;
-            }
+        if (this.renderer === "svg" && typeof window.C2S !== "function") {
+            this.svg.setAttribute("hidden", "");
+            this.canvas.setAttribute("hidden", "");
+            loadCanvas2Svg().then(() => {
+                if (this.svg?.isConnected) this._drawDiagram(renderer);
+            }).catch(loadError => {
+                if (!this.svg?.isConnected) return;
+                const currentError = this.body.querySelector("#cpu-diagram-error");
+                currentError.textContent =
+                    `The CPU diagram could not be rendered: ${loadError.message} You can select the Canvas renderer in settings.`;
+                currentError.hidden = false;
+                console.error("Could not load Canvas2SVG for the CPU diagram.", loadError);
+            });
+            return;
+        }
 
+        if (this.renderer === "svg") {
             this.svg.removeAttribute("hidden");
             this.canvas.setAttribute("hidden", "");
             this.context = new window.C2S(850, 450);
@@ -1051,18 +1091,21 @@ class DiagramModal extends Modal {
         }
     }
 
-    _downloadDiagram() {
+    async _downloadDiagram() {
         const renderer = this.settings?.get("diagramRenderer") || "svg";
+        const error = this.body.querySelector("#cpu-diagram-error");
 
-        if (typeof window.C2S !== "function") {
-            const error = this.body.querySelector("#cpu-diagram-error");
+        try {
+            await loadCanvas2Svg();
+        } catch (loadError) {
             error.textContent =
-                "The diagram cannot be downloaded as SVG because the Canvas2SVG library is unavailable.";
+                `The diagram cannot be downloaded as SVG: ${loadError.message}`;
             error.hidden = false;
-            console.error("C2S (Canvas2SVG) library is not loaded. Cannot export the CPU diagram.");
+            console.error("Could not load Canvas2SVG for diagram export.", loadError);
             return;
         }
 
+        error.hidden = true;
         let svg;
         if (renderer === "canvas") {
             this._drawDiagram("svg");

@@ -2130,5 +2130,27 @@ const Changelog = [
             { text: "Fixed some bugs with the assembler and ADI/SUB instructions" },
             { text: "Simplified character literal definintion" }
         ]
+    },
+    {
+        version: "1.14.1",
+        tags: ["OPTIMIZATIONS", "BUGFIXING"],
+        date: "December 15, 2026",
+        entries: [
+            {
+                text: "Optimizations:",
+                children: [
+                    { text: "Limited the number of instructions that can be processed in a single frame and capped queued processes" },
+                    { text: "Improved instruction history management, now uses a circular buffer" },
+                    { text: "Syntax highlighting now only updates when code or settings change, instead of every frame" },
+                    {
+                        text: [
+                            { text: "Canvas2SVG", style: "code" },
+                            { text: " is only loaded when the diagram is opened or downloaded, instead of on page load" }
+                        ]
+                    }
+                ]
+            },
+            { text: "Added keybind for step back" }
+        ]
     }
 ];
