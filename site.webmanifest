@@ -30,49 +30,49 @@
     "screenshots": [
         {
             "src": "./images/readme/readme-main.png",
-            "sizes": "1280x720",
+            "sizes": "1268x897",
             "type": "image/png",
             "form_factor": "wide",
             "alt": "Main Emulator"
         },
         {
             "src": "./images/readme/readme-editor.png",
-            "sizes": "1280x720",
+            "sizes": "629x899",
             "type": "image/png",
-            "form_factor": "wide",
+            "form_factor": "narrow",
             "alt": "Assembly Editor"
         },
         {
             "src": "./images/readme/readme-problems.png",
-            "sizes": "1280x720",
+            "sizes": "440x190",
             "type": "image/png",
             "form_factor": "wide",
             "alt": "Problems Panel"
         },
         {
             "src": "./images/readme/readme-isa.png",
-            "sizes": "1280x720",
+            "sizes": "899x706",
             "type": "image/png",
             "form_factor": "wide",
             "alt": "Built-in ISA Documentation"
         },
         {
             "src": "./images/readme/readme-io.png",
-            "sizes": "1280x720",
+            "sizes": "846x600",
             "type": "image/png",
             "form_factor": "wide",
             "alt": "Built-in I/O Documentation"
         },
         {
             "src": "./images/readme/readme-presets.png",
-            "sizes": "1280x720",
+            "sizes": "900x704",
             "type": "image/png",
             "form_factor": "wide",
             "alt": "Preset Programs Browser"
         },
         {
             "src": "./images/readme/readme-settings.png",
-            "sizes": "1280x720",
+            "sizes": "901x703",
             "type": "image/png",
             "form_factor": "wide",
             "alt": "Site Settings"
