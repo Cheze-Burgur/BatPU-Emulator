@@ -446,6 +446,7 @@ export const Documentation = {
                         <thead>
                             <tr>
                                 <th>Address</th>
+                                <th>Symbol</th>
                                 <th>Operation</th>
                             </tr>
                         </thead>
@@ -458,6 +459,7 @@ export const Documentation = {
                     html += `
                             <tr>
                                 <td>${addr}</td>
+                                <td><span class="code">${entry.symbol}</span></td>
                                 <td>
                                     <span class="io-access ${accessClass}">${entry.access}</span>
                                     ${entry.description}
@@ -844,16 +846,16 @@ RET`
 
         category: "Memory Manipulation",
 
-        syntax: "LOD rA rB offset",
+        syntax: "LOD rA rB [offset]",
 
         operands: [
             ["rA", "Pointer Register"],
             ["rB", "Destination Register"],
-            ["offset", "Pointer Offset (4-Bit 2's Complement)"]
+            ["offset", "Optional pointer offset (-8 to 7)"]
         ],
 
         description:
-            "Loads from the data memory. Opcode 1110",
+            "Loads from the data memory. The optional offset defaults to 0. Opcode 1110",
 
         pseudo: "rB = mem[rA + offset];",
 
@@ -865,16 +867,16 @@ RET`
 
         category: "Memory Manipulation",
 
-        syntax: "STR rA rB offset",
+        syntax: "STR rA rB [offset]",
 
         operands: [
             ["rA", "Pointer Register"],
             ["rB", "Data Register"],
-            ["offset", "Pointer Offset (4-Bit 2's Complement)"]
+            ["offset", "Optional pointer offset (-8 to 7)"]
         ],
 
         description:
-            "Stores a value to the data memory. Opcode 1111",
+            "Stores a value to the data memory. The optional offset defaults to 0. Opcode 1111",
 
         pseudo: "mem[rA + offset] = rB;",
 
@@ -1072,36 +1074,43 @@ const Devices = {
         addresses: {
 
             240: {
+                symbol: "pixel_x",
                 access: "Write",
                 description: "X coordinate"
             },
 
             241: {
+                symbol: "pixel_y",
                 access: "Write",
                 description: "Y coordinate"
             },
 
             242: {
+                symbol: "draw_pixel",
                 access: "Write",
                 description: "Draw pixel on write"
             },
 
             243: {
+                symbol: "clear_pixel",
                 access: "Write",
                 description: "Clear pixel on write"
             },
 
             244: {
+                symbol: "load_pixel",
                 access: "Read",
                 description: "Read pixel state"
             },
 
             245: {
+                symbol: "buffer_screen",
                 access: "Write",
                 description: "Flush buffer to front on write"
             },
 
             246: {
+                symbol: "clear_screen_buffer",
                 access: "Write",
                 description: "Clear buffer on write"
             }
@@ -1119,16 +1128,19 @@ const Devices = {
         addresses: {
 
             247: {
+                symbol: "write_char",
                 access: "Write",
                 description: "Write character to buffer"
             },
 
             248: {
+                symbol: "buffer_chars",
                 access: "Write",
                 description: "Flush buffer to front on write"
             },
 
             249: {
+                symbol: "clear_chars_buffer",
                 access: "Write",
                 description: "Clear buffer on write"
             },
@@ -1146,21 +1158,25 @@ const Devices = {
         addresses: {
 
             250: {
+                symbol: "show_number",
                 access: "Write",
                 description: "Display number"
             },
 
             251: {
+                symbol: "clear_number",
                 access: "Write",
                 description: "Clear display on write"
             },
 
             252: {
+                symbol: "signed_mode",
                 access: "Write",
                 description: "Switch display to signed mode on write"
             },
 
             253: {
+                symbol: "unsigned_mode",
                 access: "Write",
                 description: "Switch display to unsigned mode on write"
             },
@@ -1178,6 +1194,7 @@ const Devices = {
         addresses: {
 
             254: {
+                symbol: "rng",
                 access: "Read",
                 description: "Random Number"
             }
@@ -1195,6 +1212,7 @@ const Devices = {
         addresses: {
 
             255: {
+                symbol: "controller_input",
                 access: "Read",
                 description: "Controller state"
             }
@@ -1310,6 +1328,13 @@ const Help = {
                         {
                             type: "paragraph",
                             content: [
+                                { text: "A program address is not the same as an editor line number. Addresses count assembled instructions starting at 0; blank lines, comments, definitions, and labels do not take up instruction addresses. A label refers to an instruction address, so jump and branch targets do not need to match the line numbers shown beside the editor." }
+                            ]
+                        },
+
+                        {
+                            type: "paragraph",
+                            content: [
                                 { text: "The instructions can fall into one of four categories: " },
                                 { text: "Arithmetic", style: "strong" },
                                 { text: ", " },
@@ -1375,38 +1400,26 @@ const Help = {
                 },
 
                 {
-                    title: "Branching and Subroutines",
+                    title: "Branching",
 
                     blocks: [
                         {
                             type: "paragraph",
                             content: [
-                                { text: "To allow the creation and execution of complex programs, the CPU has to be able to " },
-                                { text: "compare values and conditions", style: "strong" },
-                                { text: ", and " },
-                                { text: "create loops and reusable functions", style: "strong" },
-                                { text: ". The Arithmetic-Logic Unit (ALU) can already perform mathematical and logical operations on values, so the CPU just has to be able to decide what to do depending on the result." }
+                                { text: "The " },
+                                { text: "JMP", style: "strong" },
+                                { text: " instruction jumps to its target unconditionally. " },
+                                { text: "BRH", style: "strong" },
+                                { text: " checks the current Zero and Carry flags, and jumps only when the selected condition is true. Use these instructions to create loops and make decisions based on earlier operations." }
                             ]
                         },
 
                         {
                             type: "paragraph",
                             content: [
-                                { text: "The " },
-                                { text: "JMP", style: "strong" },
-                                { text: " and " },
-                                { text: "BRH", style: "strong" },
-                                { text: " instructions allow you to do just that. The JMP instruction takes in one number from 0-1023 and sets the address of the " },
+                                { text: "A jump or branch changes the " },
                                 { text: "program counter", style: "strong" },
-                                { text: " to that value, effectively \"jumping\" over to that instruction. The BRH instruction functions similarly, although it will only jump if a certain condition is met; this is called " },
-                                { text: "conditional branching", style: "strong" },
-                                { text: ". The conditions are based off properties of the last calculation the ALU has made. These properties are called " },
-                                { text: "flags", style: "strong" },
-                                { text: ". There are two flags: " },
-                                { text: "Zero", style: "strong" },
-                                { text: " and " },
-                                { text: "Carry", style: "strong" },
-                                { text: ". The Zero flag is true if the result of the last calculation was equal to 0. Carry is set when addition overflows or subtraction completes without a borrow. These conditions can also be inverted, bringing the total number of conditions up to four: Zero, Not Zero, Carry, and Not Carry." }
+                                { text: ", which identifies the next instruction to execute." }
                             ]
                         },
 
@@ -1502,19 +1515,449 @@ const Help = {
                         {
                             type: "paragraph",
                             content: [
-                                { text: "JMP and BRH take care of creating loops and comparing conditions, while " },
+                                { text: "For reusable subroutines, " },
                                 { text: "CAL", style: "strong" },
                                 { text: " and " },
                                 { text: "RET", style: "strong" },
-                                { text: " take care of creating reusable functions, called " },
-                                { text: "subroutines", style: "strong" },
-                                { text: ". The CAL instruction functions similarly to the JMP function, except it will " },
-                                { text: "push", style: "strong" },
-                                { text: " the instruction immediately after it to the " },
+                                { text: " use the call stack. The " },
                                 { text: "Call Stack", style: "strong" },
-                                { text: ". The RET instruction can then be used to " },
-                                { text: "pop", style: "strong" },
-                                { text: " that saved address and jump back to it. This means that if you have a block of instructions with a RET instruction at the end, you can use CAL to jump to that block as many times as you want. You can even have a subroutine call another subroutine inside of it." }
+                                { text: " guide explains how to use subroutines." }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+
+        {
+            title: "How Arithmetic Works",
+            badge: "Guide",
+
+            sections: [
+                {
+                    title: "8-Bit Values and Results",
+
+                    blocks: [
+                        {
+                            type: "paragraph",
+                            content: [
+                                { text: "Each register stores one unsigned 8-bit value, from 0 to 255. Arithmetic results keep only the lowest 8 bits, so values wrap around: for example, adding 1 to 255 stores 0. The CPU does not automatically treat register values as signed numbers." }
+                            ]
+                        },
+                        {
+                            type: "code",
+                            content: "LDI r1 255\nADI r1 1"
+                        },
+                        {
+                            type: "paragraph",
+                            content: [
+                                { text: "After this example, " },
+                                { text: "r1", style: "code" },
+                                { text: " is 0, the Zero flag is set, and the Carry flag is set because the addition overflowed the 8-bit range. The Number Display can interpret a byte as signed two's complement, but that display setting does not change how the CPU stores or calculates the value." }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    title: "Flags and Comparisons",
+
+                    blocks: [
+                        {
+                            type: "list",
+                            items: [
+                                [{ text: "Zero (Z)", style: "strong" }, { text: " is set when an arithmetic or logic result is 0. For example, " }, { text: "CMP r1 r2", style: "code" }, { text: " subtracts the values for comparison and sets Z when they are equal." }],
+                                [{ text: "Carry (C)", style: "strong" }, { text: " is set when ADD or ADI overflows, and when SUB completes without borrowing. RSH sets C to the bit shifted out of the register." }],
+                                [{ text: "Logic operations", style: "strong" }, { text: " set Carry to 0. Instructions that do not calculate a result, such as LDI, memory access, and branching, leave the flags unchanged." }]
+                            ]
+                        },
+                        {
+                            type: "paragraph",
+                            content: [
+                                { text: "The branch aliases " },
+                                { text: "GE", style: "code" },
+                                { text: " and " },
+                                { text: "LT", style: "code" },
+                                { text: " refer to Carry set and Carry clear. They follow the CPU's unsigned carry/borrow behavior; they are not signed comparisons. Use the " },
+                                { text: "BRH", style: "code" },
+                                { text: " conditions after an operation that sets the flags you want to test." }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+
+        {
+            title: "Assembler Features",
+            badge: "Reference",
+
+            sections: [
+                {
+                    title: "Values, Definitions, and Labels",
+
+                    blocks: [
+                        {
+                            type: "paragraph",
+                            content: [
+                                { text: "Immediate values can be written in " },
+                                { text: "decimal", style: "strong" },
+                                { text: ", " },
+                                { text: "binary", style: "strong" },
+                                { text: " with a " },
+                                { text: "0b", style: "code" },
+                                { text: " prefix, or " },
+                                { text: "hexadecimal", style: "strong" },
+                                { text: " with a " },
+                                { text: "0x", style: "code" },
+                                { text: " prefix. Single-character literals can also be used for characters in the Character Display's character set, such as " },
+                                { text: "'A'", style: "code" },
+                                { text: " or " },
+                                { text: "'?'", style: "code" },
+                                { text: "." }
+                            ]
+                        },
+                        {
+                            type: "paragraph",
+                            content: [
+                                { text: "The " },
+                                { text: "define", style: "code" },
+                                { text: " directive gives a name to an integer value. Names are case-insensitive and can contain letters, numbers, and underscores, but must start with a letter or underscore. For example:" }
+                            ]
+                        },
+                        {
+                            type: "code",
+                            content: "define COUNT 10\nLDI r1 COUNT"
+                        },
+                        {
+                            type: "paragraph",
+                            content: [
+                                { text: "A label names an instruction address. Put a period before its name, either on its own line or before an instruction, then use the same period-prefixed name as a jump or branch target. Labels can be referenced before their declaration." }
+                            ]
+                        },
+                        {
+                            type: "code",
+                            content: "define COUNT 3\nLDI r2 COUNT\n.loop\nADI r1 1\nDEC r2\nBRH NZ .loop"
+                        },
+                        {
+                            type: "paragraph",
+                            content: [
+                                { text: "The assembler also supports pseudoinstructions such as " },
+                                { text: "MOV", style: "code" },
+                                { text: ", " },
+                                { text: "INC", style: "code" },
+                                { text: ", and " },
+                                { text: "CMP", style: "code" },
+                                { text: ". These are expanded into real CPU instructions before execution; see the " },
+                                { text: "Instruction Set", style: "strong" },
+                                { text: " page for the full list and their expansions." }
+                            ]
+                        },
+                        {
+                            type: "list",
+                            items: [
+                                [{ text: "LDI and ADI", style: "strong" }, { text: " accept immediate values from -128 to 255; the value is stored as an 8-bit byte." }],
+                                [{ text: "LOD and STR", style: "strong" }, { text: " accept an optional signed offset from -8 to 7. If omitted, the offset is 0." }],
+                                [{ text: "JMP, CAL, and BRH", style: "strong" }, { text: " use instruction addresses from 0 to 1023. A label is usually easier and safer than counting instruction addresses yourself." }],
+                                [{ text: "Programs", style: "strong" }, { text: " can contain up to 1024 instructions." }]
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+
+        {
+            title: "Memory and I/O",
+            badge: "Reference",
+
+            sections: [
+                {
+                    title: "Reading and Writing Memory",
+
+                    blocks: [
+                        {
+                            type: "paragraph",
+                            content: [
+                                { text: "The data memory contains 256 byte-sized addresses. " },
+                                { text: "LOD", style: "code" },
+                                { text: " reads a byte into a register, and " },
+                                { text: "STR", style: "code" },
+                                { text: " writes a register's value to memory. Both use a pointer register; an optional offset is added to its value, wrapping around at 256." }
+                            ]
+                        },
+                        {
+                            type: "code",
+                            content: "define VALUE_ADDR 20\nLDI r1 VALUE_ADDR\nLDI r2 42\nSTR r1 r2\nLOD r1 r3"
+                        },
+                        {
+                            type: "paragraph",
+                            content: [
+                                { text: "Addresses 240-255 are reserved for I/O devices. Use a device's I/O symbol as the pointer value, then read or write it with " },
+                                { text: "LOD", style: "code" },
+                                { text: " or " },
+                                { text: "STR", style: "code" },
+                                { text: ". For the exact symbol names and addresses, see the " },
+                                { text: "I/O Protocol", style: "strong" },
+                                { text: " tables." }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    title: "Using the Devices",
+
+                    blocks: [
+                        {
+                            type: "list",
+                            items: [
+                                [{ text: "Pixel Display", style: "strong" }, { text: " uses X and Y coordinates from 0 to 31. Drawing and clearing affect an off-screen buffer; flush it to display the changes, or clear the buffer to erase it." }],
+                                [{ text: "Character Display", style: "strong" }, { text: " accepts codes for space, A-Z, period, exclamation mark, and question mark. It buffers up to 10 characters; flush the buffer to display them or clear it to discard the pending characters." }],
+                                [{ text: "Number Display", style: "strong" }, { text: " shows an 8-bit value as either signed or unsigned. It can also be cleared to hide the displayed value." }],
+                                [{ text: "Random Number Generator", style: "strong" }, { text: " returns a new byte when read. Deterministic output can be configured in Settings." }],
+                                [{ text: "Controller", style: "strong" }, { text: " returns the current button state when read. Bits 0-7 represent left, down, right, up, B, A, 1, and 2, respectively." }]
+                            ]
+                        },
+                        {
+                            type: "paragraph",
+                            content: [
+                                { text: "For example, to display the value 42, select the number display's signed mode and then write the value to it:" }
+                            ]
+                        },
+                        {
+                            type: "code",
+                            content: "LDI r1 signed_mode\nSTR r1 r0\nLDI r1 show_number\nLDI r2 42\nSTR r1 r2"
+                        }
+                    ]
+                }
+            ]
+        },
+
+        {
+            title: "The Call Stack",
+            badge: "Guide",
+
+            sections: [
+                {
+                    title: "Calling and Returning from Subroutines",
+
+                    blocks: [
+                        {
+                            type: "paragraph",
+                            content: [
+                                { text: "The call stack stores return addresses for subroutines. " },
+                                { text: "CAL", style: "code" },
+                                { text: " pushes the address of the next instruction onto the stack, then jumps to its target. " },
+                                { text: "RET", style: "code" },
+                                { text: " pops that saved address and continues there. Because the stack is last-in, first-out, subroutines can call other subroutines and return in the reverse order." }
+                            ]
+                        },
+                        {
+                            type: "code",
+                            content: "LDI r1 4\nCAL .double\nHLT\n.double\nADD r1 r1 r1\nRET"
+                        },
+                        {
+                            type: "paragraph",
+                            content: [
+                                { text: "In this example, " },
+                                { text: "CAL", style: "code" },
+                                { text: " saves the address of " },
+                                { text: "HLT", style: "code" },
+                                { text: ", runs the subroutine, then " },
+                                { text: "RET", style: "code" },
+                                { text: " returns to halt. The Call Stack panel lets you inspect the saved return addresses." }
+                            ]
+                        },
+                        {
+                            type: "list",
+                            items: [
+                                [{ text: "The stack holds up to 16 return addresses." }],
+                                [{ text: "Calling a subroutine when the stack is full causes a stack overflow error." }],
+                                [{ text: "Executing RET when the stack is empty causes a stack underflow error." }]
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+
+        {
+            title: "Controller Input",
+            badge: "Guide",
+
+            sections: [
+                {
+                    title: "Reading Button States",
+
+                    blocks: [
+                        {
+                            type: "paragraph",
+                            content: [
+                                { text: "The controller can be operated with its on-screen buttons or the assigned keyboard shortcuts. Read " },
+                                { text: "controller_input", style: "code" },
+                                { text: " to get an 8-bit value. Each button sets one bit, so pressing more than one button combines their values." }
+                            ]
+                        },
+                        {
+                            type: "table",
+                            header: [
+                                [{ text: "Button" }],
+                                [{ text: "Bit" }],
+                                [{ text: "Mask" }]
+                            ],
+                            rows: [
+                                [[{ text: "Left" }], [{ text: "0" }], [{ text: "1 (0x01)", style: "code" }]],
+                                [[{ text: "Down" }], [{ text: "1" }], [{ text: "2 (0x02)", style: "code" }]],
+                                [[{ text: "Right" }], [{ text: "2" }], [{ text: "4 (0x04)", style: "code" }]],
+                                [[{ text: "Up" }], [{ text: "3" }], [{ text: "8 (0x08)", style: "code" }]],
+                                [[{ text: "B" }], [{ text: "4" }], [{ text: "16 (0x10)", style: "code" }]],
+                                [[{ text: "A" }], [{ text: "5" }], [{ text: "32 (0x20)", style: "code" }]],
+                                [[{ text: "1" }], [{ text: "6" }], [{ text: "64 (0x40)", style: "code" }]],
+                                [[{ text: "2" }], [{ text: "7" }], [{ text: "128 (0x80)", style: "code" }]]
+                            ]
+                        },
+                        {
+                            type: "paragraph",
+                            content: [
+                                { text: "To continuously test one button, use " },
+                                { text: "AND", style: "code" },
+                                { text: " with that button's mask. The example below displays 1 while A is pressed and 0 otherwise. The " },
+                                { text: "AND", style: "code" },
+                                { text: " instruction sets the Zero flag when the masked bit is clear, so " },
+                                { text: "BRH Z", style: "code" },
+                                { text: " branches to the not-pressed case. The loop checks again so the display follows changes to the button state." }
+                            ]
+                        },
+                        {
+                            type: "code",
+                            content: "LDI r1 unsigned_mode\nSTR r1 r0\n.loop\nLDI r1 controller_input\nLOD r1 r2\nLDI r3 32\nAND r2 r3 r4\nBRH Z .a_not_pressed\nLDI r6 1\nLDI r5 show_number\nSTR r5 r6\nJMP .loop\n.a_not_pressed\nLDI r6 0\nLDI r5 show_number\nSTR r5 r6\nJMP .loop"
+                        },
+                        {
+                            type: "paragraph",
+                            content: [
+                                { text: "Keyboard bindings can be changed in Settings. By default, the direction keys use the arrow keys, A and B use Z and X, and the 1 and 2 buttons use the number keys 1 and 2." }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+
+        {
+            title: "Running and Debugging",
+            badge: "Guide",
+
+            sections: [
+                {
+                    title: "Execution Controls",
+
+                    blocks: [
+                        {
+                            type: "list",
+                            items: [
+                                [{ text: "Run / Pause", style: "strong" }, { text: " starts execution, or pauses it if it is already running. A program stops when it reaches HLT, passes its last instruction, encounters a runtime error, or reaches a breakpoint." }],
+                                [{ text: "Step Inst.", style: "strong" }, { text: " executes one instruction." }],
+                                [{ text: "Step Back", style: "strong" }, { text: " restores the state from before the last executed instruction. The emulator keeps up to 5,000 recent steps." }],
+                                [{ text: "Reset", style: "strong" }, { text: " returns the CPU and devices to their initial state and clears step-back history. The assembly editor is not cleared." }]
+                            ]
+                        },
+                        {
+                            type: "paragraph",
+                            content: [
+                                { text: "The execution-rate control sets how many instructions per second the CPU attempts to run. Click its displayed value to enter a specific rate." }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    title: "Breakpoints and Problems",
+
+                    blocks: [
+                        {
+                            type: "paragraph",
+                            content: [
+                                { text: "Click the breakpoint control beside an editor line number to toggle a breakpoint. When running, the CPU pauses just before executing an instruction on a breakpoint line. Breakpoints are useful for inspecting registers, flags, memory, and the call stack at a particular point." }
+                            ]
+                        },
+                        {
+                            type: "paragraph",
+                            content: [
+                                { text: "Assembly and runtime diagnostics appear in the Problems Panel, with the source line when one is available. Fix reported errors before running the program; runtime errors also pause execution." }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+
+        {
+            title: "Saving and Loading Programs",
+            badge: "Guide",
+
+            sections: [
+                {
+                    title: "Save, Import, and Export",
+
+                    blocks: [
+                        {
+                            type: "paragraph",
+                            content: [
+                                { text: "Use the " },
+                                { text: "Save Program", style: "strong" },
+                                { text: " and " },
+                                { text: "Load Program", style: "strong" },
+                                { text: " controls to choose between browser storage and files. Loading or importing a program assembles it and resets the CPU's runtime state." }
+                            ]
+                        },
+                        {
+                            type: "list",
+                            items: [
+                                [{ text: "LocalStorage", style: "strong" }, { text: " saves the current editor text in this browser so it can be loaded later." }],
+                                [{ text: "Assembly (.as)", style: "strong" }, { text: " exports or imports the readable source code, including its comments and labels." }],
+                                [{ text: "Binary (.mc)", style: "strong" }, { text: " exports or imports machine code as one 16-bit binary instruction per line. It contains assembled instructions rather than the original comments, definitions, or labels." }]
+                            ]
+                        },
+                        {
+                            type: "paragraph",
+                            content: [
+                                { text: "Autosave is optional. In Settings, choose Off or an interval from 5 seconds to 5 minutes; autosave writes the current editor text to LocalStorage." }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+
+        {
+            title: "Presets and Settings",
+            badge: "Guide",
+
+            sections: [
+                {
+                    title: "Presets",
+
+                    blocks: [
+                        {
+                            type: "paragraph",
+                            content: [
+                                { text: "Open Presets to browse ready-made programs and their descriptions. Some presets have instructions on how to use them written in comments near the top of the program. Loading a preset replaces the current editor contents and resets the CPU, so confirm that you do not need to keep your current program first." }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    title: "Settings",
+
+                    blocks: [
+                        {
+                            type: "paragraph",
+                            content: [
+                                { text: "Settings includes appearance, editor, behavior, and keyboard options. You can change themes, the register and memory display format, editor highlighting, line numbers, reset confirmation, and the default panel on mobile." }
+                            ]
+                        },
+                        {
+                            type: "paragraph",
+                            content: [
+                                { text: "To change a keyboard shortcut, select its current binding in Settings and press the key or key combination you want. This works for emulator controls as well as controller buttons. The Random Seed option makes RNG output repeatable after a reset when enabled; set the seed value to choose the sequence." }
                             ]
                         }
                     ]
@@ -2151,6 +2594,15 @@ const Changelog = [
                 ]
             },
             { text: "Added keybind for step back" }
+        ]
+    },
+    {
+        version: "1.14.2",
+        tags: ["QUALITY OF LIFE"],
+        date: "December 22, 2026",
+        entries: [
+            { text: "As a Christmas present to anyone who uses this, I've finally finished the help page! It now goes over everything I could think of that might need explaining." },
+            { text: "I also added the symbol names to the tables in the I/O docs" }
         ]
     }
 ];
