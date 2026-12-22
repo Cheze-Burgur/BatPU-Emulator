@@ -1885,7 +1885,7 @@ const Help = {
                                 [[{ text: "BREAKPOINT", style: "code" }], [{ text: "Execution paused before a breakpoint instruction." }]],
                                 [[{ text: "HALTED", style: "code" }], [{ text: "The program executed HLT." }]],
                                 [[{ text: "FINISHED", style: "code" }], [{ text: "The program reached its last instruction without executing HLT." }]],
-                                [[{ text: "CHECK", style: "code" }], [{ text: "The program has warnings that need review before running." }]],
+                                [[{ text: "CHECK", style: "code" }], [{ text: "The program has warnings; warnings do not prevent execution." }]],
                                 [[{ text: "ERROR", style: "code" }], [{ text: "Assembly or runtime errors need to be fixed." }]]
                             ]
                         }
@@ -1904,7 +1904,7 @@ const Help = {
                         {
                             type: "paragraph",
                             content: [
-                                { text: "Assembly and runtime diagnostics appear in the Problems Panel, with the source line when one is available. Fix reported errors before running the program; runtime errors also pause execution." }
+                                { text: "Assembly and runtime diagnostics appear in the Problems Panel, with the source line when one is available. Warnings do not prevent execution. Fix reported errors before running the program; runtime errors also pause execution." }
                             ]
                         }
                     ]

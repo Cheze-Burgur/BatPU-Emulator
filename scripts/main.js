@@ -41,6 +41,10 @@ function getDiagnosticStatus(problems) {
 
 }
 
+function hasAssemblyErrors(problems) {
+    return problems.some(problem => problem.type === "error");
+}
+
 class Machine {
 
     constructor(cpu, memory, ui, breakpoints) {
@@ -386,7 +390,7 @@ function loadProgram() {
     cpu.program = assembly.program;
     cpu.pc = 0;
     cpu.lastExecutedLine = null;
-    cpu.loaded = !assembly.problems.some(problem => problem.type === "error");
+    cpu.loaded = !hasAssemblyErrors(assembly.problems);
     problems.set(assembly.problems.map(problem => ({
         ...problem,
         line: problem.line
@@ -504,13 +508,13 @@ document.getElementById("clock-toggle").onclick = () => {
     }
 
     if (!cpu.loaded) loadProgram();
-    if (problems.items.length > 0 || cpu.program.length === 0) return;
+    if (hasAssemblyErrors(problems.items) || cpu.program.length === 0) return;
     machine.start();
 };
 
 document.getElementById("line-step").onclick = () => {
     if (cpu.program.length === 0) loadProgram();
-    if (problems.items.length > 0) return;
+    if (hasAssemblyErrors(problems.items)) return;
     cpu.status = "PAUSED";
     machine.tick(true);
     updateCurrentLineHighlight();
