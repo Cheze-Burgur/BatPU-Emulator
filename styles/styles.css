@@ -510,12 +510,27 @@ input[type="number"][aria-invalid="true"] {
     font-weight: bold;
 }
 
-.status-running {
+.status-ready,
+.status-running,
+.status-finished {
     color: var(--status-running);
 }
 
-#cpu-status-text:not(.status-running) {
-    color: var(--danger);
+.status-paused,
+.status-halted {
+    color: var(--status-paused);
+}
+
+.status-breakpoint {
+    color: var(--status-breakpoint);
+}
+
+.status-check {
+    color: var(--status-check);
+}
+
+.status-error {
+    color: var(--status-error);
 }
 
 #control-wrap,

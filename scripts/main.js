@@ -33,6 +33,14 @@ import {
     showToast,
 } from "./utils.js";
 
+function getDiagnosticStatus(problems) {
+
+    if (problems.some(problem => problem.type === "error")) return "ERROR";
+    if (problems.some(problem => problem.type === "warning")) return "CHECK";
+    return "READY";
+
+}
+
 class Machine {
 
     constructor(cpu, memory, ui, breakpoints) {
@@ -73,6 +81,7 @@ class Machine {
             this.breakpoints.has(instruction.line)
         ) {
             this.breakpointPaused = true;
+            this.cpu.status = "BREAKPOINT";
             this.stop();
             return false;
         }
@@ -123,6 +132,12 @@ class Machine {
         this.skipBreakpointOnce = false;
         this.accumulator = 0;
         this.cpu.problems.set(state.problems);
+        const diagnosticStatus = getDiagnosticStatus(state.problems);
+        this.cpu.status = diagnosticStatus !== "READY"
+            ? diagnosticStatus
+            : state.pc === 0 && state.lastExecutedLine === null
+                ? "READY"
+                : "PAUSED";
         this.ui.render(true);
 
     }
@@ -190,6 +205,7 @@ class Machine {
         }
 
         this.cpu.running = true;
+        this.cpu.status = "RUNNING";
 
         this.accumulator = 0;
         this.lastFrame = performance.now();
@@ -241,8 +257,9 @@ class Machine {
 
     }
 
-    stop() {
+    stop(render = true) {
 
+        if (this.cpu.status === "RUNNING") this.cpu.status = "PAUSED";
         this.cpu.running = false;
 
         if (this.animationFrameId !== null) {
@@ -251,7 +268,7 @@ class Machine {
         }
 
         updateSpeedText(Number(speedSlider.value), speedValue);
-        this.ui.render();
+        if (render) this.ui.render();
 
     }
 
@@ -266,17 +283,19 @@ class Machine {
 
     reset() {
 
-        this.stop();
+        this.stop(false);
         this.cpu.pc = 0;
         this.cpu.flags.Z = 0;
         this.cpu.flags.C = 0;
         this.cpu.registers.fill(0);
+        this.cpu.lastExecutedLine = null;
         this.memory.reset();
         this.cpu.stack = [];
-        this.ui.render(true);
         this.breakpointPaused = false;
         this.skipBreakpointOnce = false;
         this.clearHistory();
+        this.cpu.status = getDiagnosticStatus(this.cpu.problems.items);
+        this.ui.render(true);
 
     }
 
@@ -359,6 +378,8 @@ function updateCurrentLineHighlight() {
 }
 
 function loadProgram() {
+    if (cpu.running) machine.stop();
+
     const source = codeEditor.value;
     const assembly = Assembler.assembleWithDiagnostics(source);
 
@@ -370,6 +391,9 @@ function loadProgram() {
         ...problem,
         line: problem.line
     })));
+    cpu.status = getDiagnosticStatus(assembly.problems);
+    machine.breakpointPaused = false;
+    machine.skipBreakpointOnce = false;
     updateEditorGutter(source, codeEditor, editorGutter, editorLineMap, Assembler, breakpoints);
     applyEditorHighlighting();
     editorHighlight.scrollTop = codeEditor.scrollTop;
@@ -379,10 +403,9 @@ function loadProgram() {
 }
 
 function resetRuntimeState() {
-    machine.reset();
     cpu.loaded = false;
     cpu.program = [];
-    ui.render(true);
+    machine.reset();
 }
 
 async function loadPreset(name) {
@@ -488,6 +511,7 @@ document.getElementById("clock-toggle").onclick = () => {
 document.getElementById("line-step").onclick = () => {
     if (cpu.program.length === 0) loadProgram();
     if (problems.items.length > 0) return;
+    cpu.status = "PAUSED";
     machine.tick(true);
     updateCurrentLineHighlight();
     ui.render(true);

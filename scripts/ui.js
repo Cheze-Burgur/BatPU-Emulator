@@ -184,19 +184,17 @@ class UI {
         return formatBinaryRows(value);
     }
 
-    setStatus(running) {
+    setStatus(status, running) {
 
         this.clockToggleLabel.textContent = running ? "Pause" : "Run";
         this.clockToggle.setAttribute("aria-label", running ? "Pause program" : "Run program");
         this.clockToggle.setAttribute("aria-pressed", String(running));
 
-        if (this.lastStatus === running) return;
-        this.lastStatus = running;
+        if (this.lastStatus === status) return;
+        this.lastStatus = status;
 
-        this.cpuStatusText.textContent = running ? "RUNNING" : "HALTED";
-        this.cpuStatusText.classList.toggle(
-            "status-running", running
-        );
+        this.cpuStatusText.textContent = status;
+        this.cpuStatusText.className = `status-${status.toLowerCase()}`;
 
     }
 
@@ -337,7 +335,7 @@ class UI {
 
     render(force = false) {
 
-        this.setStatus(this.cpu.running);
+        this.setStatus(this.cpu.status, this.cpu.running);
 
         this.updateFlags(force);
         this.updateStack(force);

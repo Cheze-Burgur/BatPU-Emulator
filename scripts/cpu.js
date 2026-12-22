@@ -5,6 +5,7 @@ export default class CPU {
     constructor(memory, problems) {
 
         this.running = false;
+        this.status = "READY";
 
         this.pc = 0;
         this.lastExecutedLine = null;
@@ -91,6 +92,13 @@ export default class CPU {
 
         if (this.pc >= this.program.length) {
             this.running = false;
+            if (this.program.length === 0) {
+                this.status = "READY";
+            } else {
+                this.status = this.program[this.pc - 1]?.op === "HLT"
+                    ? "HALTED"
+                    : "FINISHED";
+            }
             return;
         }
 
@@ -102,9 +110,19 @@ export default class CPU {
         } catch (err) {
             this.problems.add("error", err.message, instruction.line);
             this.running = false;
+            this.status = "ERROR";
         }
 
         this.registers[0] = 0;
+
+        if (
+            this.status !== "ERROR" &&
+            this.status !== "HALTED" &&
+            this.pc >= this.program.length
+        ) {
+            this.running = false;
+            this.status = "FINISHED";
+        }
 
     }
 
@@ -118,6 +136,7 @@ export default class CPU {
     executeHLT(args) {
 
         this.running = false;
+        this.status = "HALTED";
 
     }
 

@@ -1865,6 +1865,29 @@ const Help = {
                             content: [
                                 { text: "The execution-rate control sets how many instructions per second the CPU attempts to run. Click its displayed value to enter a specific rate." }
                             ]
+                        },
+                        {
+                            type: "paragraph",
+                            content: [
+                                { text: "The CPU status label describes the state of the emulator:" }
+                            ]
+                        },
+                        {
+                            type: "table",
+                            header: [
+                                [{ text: "Status" }],
+                                [{ text: "Meaning" }]
+                            ],
+                            rows: [
+                                [[{ text: "READY", style: "code" }], [{ text: "A program is ready to run, or the CPU has been reset." }]],
+                                [[{ text: "RUNNING", style: "code" }], [{ text: "The CPU is executing instructions." }]],
+                                [[{ text: "PAUSED", style: "code" }], [{ text: "Execution was paused manually or after a single step." }]],
+                                [[{ text: "BREAKPOINT", style: "code" }], [{ text: "Execution paused before a breakpoint instruction." }]],
+                                [[{ text: "HALTED", style: "code" }], [{ text: "The program executed HLT." }]],
+                                [[{ text: "FINISHED", style: "code" }], [{ text: "The program reached its last instruction without executing HLT." }]],
+                                [[{ text: "CHECK", style: "code" }], [{ text: "The program has warnings that need review before running." }]],
+                                [[{ text: "ERROR", style: "code" }], [{ text: "Assembly or runtime errors need to be fixed." }]]
+                            ]
                         }
                     ]
                 },
@@ -2603,6 +2626,14 @@ const Changelog = [
         entries: [
             { text: "As a Christmas present to anyone who uses this, I've finally finished the help page! It now goes over everything I could think of that might need explaining." },
             { text: "I also added the symbol names to the tables in the I/O docs" }
+        ]
+    },
+    {
+        version: "1.14.3",
+        tags: ["QUALITY OF LIFE"],
+        date: "December 22, 2026",
+        entries: [
+            { text: "Gave the CPU status more descriptive labels" }
         ]
     }
 ];
