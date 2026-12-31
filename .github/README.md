@@ -42,6 +42,8 @@ Run programs, interact with virtual hardware devices in real time, and learn low
 * Built-in assembly editor
 * Integrated assembler
 * Run and step-through execution
+* Step backward with execution history
+* Editor breakpoints
 * Adjustable execution speed
 * Interactive Problems panel with assembler diagnostics
 * Register viewer
@@ -49,15 +51,19 @@ Run programs, interact with virtual hardware devices in real time, and learn low
 * Call stack viewer
 * CPU status and Program Counter display
 * Zero and Carry flag visualization
+* Random number generator with optional seeded output
 * Character display
 * Signed/Unsigned number display
 * 32×32 pixel display
 * Virtual controller input
+* Customizable controller and emulator keyboard shortcuts
 * Built-in Instruction Set (ISA) reference
 * Built-in I/O protocol documentation
+* CPU diagram and SVG/Canvas rendering options
 * Help guide
 * Example programs with one-click loading
 * Customizable site theme
+* Optional automatic LocalStorage saves
 * Runs entirely inside the browser
 
 ---
@@ -140,6 +146,8 @@ The emulator includes several tools to make developing assembly programs easier.
 * CPU status display
 * Program Counter display
 * Zero and Carry flag status
+* Execution history with step-back
+* Editor breakpoints
 * Single-step execution
 
 ---
@@ -191,6 +199,11 @@ Site Themes:
 * Documentation
 * Preset programs
 * Save and load projects
+* Definitions, labels, IO symbols
+* Reverse execution
+* Keyboard shortcuts
+* Seeded random number generation
+* CPU and I/O documentation
 * Site themes
 
 ## Planned
@@ -217,7 +230,7 @@ https://github.com/mattbatwings
 
 Created the original Virtual Machine that this project is based on.
 
-https://github.com/
+https://github.com/AdoHTQ/
 
 ---
 
